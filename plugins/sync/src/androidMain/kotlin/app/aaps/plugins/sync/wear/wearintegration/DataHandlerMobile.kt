@@ -114,7 +114,7 @@ import app.aaps.core.ui.compose.LightGeneralColors
 import app.aaps.core.ui.extensions.generateCOBString
 import app.aaps.core.ui.extensions.toStringShort
 import app.aaps.plugins.sync.SyncStrings
-import app.aaps.plugins.sync.wear.LastLoopEnact // PERSONAL PATCH
+import app.aaps.plugins.sync.wear.LastGoodLoopRun // PERSONAL PATCH
 import app.aaps.plugins.sync.wear.cwfsettings.CwfWatchSettingsStore // PERSONAL PATCH
 import app.aaps.plugins.sync.wear.daynight.WearPlaceUse // PERSONAL PATCH
 import dev.zacsweers.metro.AppScope
@@ -1641,7 +1641,7 @@ class DataHandlerMobile(
         val rigBattery = processedDeviceStatusData.uploaderStatus.trim { it <= ' ' }
         //OpenAPS status
         val openApsStatus =
-            if (config.APS) lastLoopEnact.remember(loop.lastRun?.let { if (it.lastTBREnact != 0L) it.lastTBREnact else -1 } ?: -1) // PERSONAL PATCH: not "--" while a run waits for the pump
+            if (config.APS) lastGoodLoopRun.remember(loop.lastRun, loop.runningMode()) // PERSONAL PATCH: time of the last loop run that worked, see LastGoodLoopRun.kt
             else processedDeviceStatusData.openApsTimestamp
         // Instance name for followers
         val instanceName = preferences.get(StringKey.GeneralInstanceName)
@@ -2051,7 +2051,7 @@ class DataHandlerMobile(
         )
     }
 
-    private val lastLoopEnact = LastLoopEnact() // PERSONAL PATCH: the loop time for the watch, kept across loop runs
+    private val lastGoodLoopRun = LastGoodLoopRun() // PERSONAL PATCH: the loop time for the watch, kept across loop runs
     private val graphHistory = WearGraphHistory(T.hours(WEAR_GRAPH_HOURS).msecs()) { WearGraphHistory.logGraphOn(cwfWatchSettings.values.value) } // PERSONAL PATCH: log time graph
 }
 
