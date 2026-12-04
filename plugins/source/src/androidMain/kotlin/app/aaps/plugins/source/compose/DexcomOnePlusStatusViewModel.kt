@@ -13,8 +13,10 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.plugins.dexcomoneplus.OnePlusCalibrationOutcome
 import app.aaps.plugins.dexcomoneplus.OnePlusCgmDrivers
 import app.aaps.plugins.dexcomoneplus.OnePlusWarmupState
+import app.aaps.plugins.dexcomoneplus.session.OnePlusBondRepairState
 import app.aaps.plugins.source.DexcomOnePlusHost
 import app.aaps.plugins.source.DexcomOnePlusPlugin
+import app.aaps.plugins.source.DexcomOnePlusFeedState
 import app.aaps.plugins.source.DexcomOnePlusWatchHandover
 import app.aaps.plugins.source.SourceStrings
 import app.aaps.plugins.source.keys.DexcomOnePlusBooleanKey
@@ -72,6 +74,8 @@ class DexcomOnePlusStatusViewModel(
         val nowMs: Long,
         val sensor: DexcomOnePlusSensorFacts,
         val bluetoothOff: Boolean,
+        val stagingWarmupEndsAtMs: Long?,
+        val stagingConnecting: Boolean,
     )
 
     init {
@@ -95,6 +99,8 @@ class DexcomOnePlusStatusViewModel(
                     nowMs = dateUtil.now(),
                     sensor = plugin.sensorFacts(),
                     bluetoothOff = !host.bluetoothOn(),
+                    stagingWarmupEndsAtMs = plugin.stagingWarmupEndsAtMs(),
+                    stagingConnecting = plugin.stagingConnecting(),
                 ),
             )
             delay(DRIVER_REFRESH_MILLIS)
@@ -130,6 +136,8 @@ class DexcomOnePlusStatusViewModel(
             sensor = driver.sensor,
             warmupEndsAtMs = driver.state.endsAtEpochMs,
             bluetoothOff = driver.bluetoothOff,
+            stagingWarmupEndsAtMs = driver.stagingWarmupEndsAtMs,
+            stagingConnecting = driver.stagingConnecting,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), null)
 
@@ -169,6 +177,15 @@ class DexcomOnePlusStatusViewModel(
     /** Direct-to-watch for the production sensor. Its card is drawn only where [DexcomOnePlusWatchHandover.isSupported]. */
     val watchHandover: DexcomOnePlusWatchHandover get() = plugin.watchHandover
 
+    /** Where the loop's glucose comes from now: the phone, or the watch only. */
+    internal val feed: StateFlow<DexcomOnePlusFeedState> get() = plugin.feed
+
     /** The direct-to-watch switch, live. */
     val watchDirectEnabled: StateFlow<Boolean> = preferences.observe(DexcomOnePlusBooleanKey.WatchDirect)
+
+    /** Where a stale Android bond and its repair stand, see `OnePlusBondRepair`. */
+    val bondRepair: StateFlow<OnePlusBondRepairState> get() = plugin.bondRepair
+
+    /** The Repair button: the bond goes after the current link, see [DexcomOnePlusPlugin.requestBondRepair]. */
+    fun repairBond() = plugin.requestBondRepair()
 }
