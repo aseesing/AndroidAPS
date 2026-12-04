@@ -12,12 +12,12 @@ has one sentence about the base.
 
 The changes 1 to 8 are made on top of upstream **4.0.0** (`master` at `f77abd9b82`). The Dexcom
 ONE+ / G7 driver (the Dexcom ONE+ / G7 pull request) is built on upstream `dev`, so merging it also brought the commits of
-upstream `dev` that came after 4.0.0. Merged now: upstream **4.0.0** (`master` at `f77abd9b82`) and
-pull request #5431 at `6b04661f7f` (2026-11-26), which holds upstream `dev` up to `08ac1c2337`
-(2026-11-25). So
-the base of `local/personal` is upstream `dev`, not 4.0.0. Later changes are made on top of that.
+upstream `dev` that came after 4.0.0. Merged now: upstream **4.0.1** (`master` at `9c8787bc00`,
+2026-11-30) and pull request #5431 at `9540936c90` (2026-12-04), which holds upstream `dev` up to
+`163078b6b8` (2026-12-03). So the base of `local/personal` is upstream `dev`, not 4.0.1. Later
+changes are made on top of that.
 
-Upstream `dev` calls itself `4.0.1-dev-a`. AAPS sees the `-dev` and then turns the closed loop off
+Upstream `dev` calls itself `4.0.2-dev-a`. AAPS sees the `-dev` and then turns the closed loop off
 unless engineering mode is on. This fork sets the version to **`4.0.1`**, so the closed loop works
 as before.
 
