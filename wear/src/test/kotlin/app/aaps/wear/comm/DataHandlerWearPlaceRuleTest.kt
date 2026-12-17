@@ -13,7 +13,6 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.shared.impl.rx.bus.RxBusImpl
 import app.aaps.wear.AAPSLoggerTest
 import app.aaps.wear.WearTestBase
-import app.aaps.wear.alarm.CgmAlarmWatch
 import app.aaps.wear.alarm.PhoneAlarmWatch
 import app.aaps.wear.data.ComplicationDataRepository
 import app.aaps.wear.eatreminder.EatReminderWatch
@@ -42,7 +41,6 @@ internal class DataHandlerWearPlaceRuleTest : WearTestBase() {
     @Mock lateinit var watchFacePushHelper: WatchFacePushHelper
     @Mock lateinit var eatReminderWatch: EatReminderWatch
     @Mock lateinit var phoneAlarmWatch: PhoneAlarmWatch
-    @Mock lateinit var cgmAlarmWatch: CgmAlarmWatch
 
     private val logger = AAPSLoggerTest()
     private lateinit var rxBus: RxBus
@@ -56,7 +54,7 @@ internal class DataHandlerWearPlaceRuleTest : WearTestBase() {
         collector = CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
             rxBus.toFlow(EventWearDataToMobile::class).collect { sent.add(it.payload) }
         }
-        DataHandlerWear(context, rxBus, sp, preferences, logger, complicationDataRepository, watchFacePushHelper, eatReminderWatch, phoneAlarmWatch, cgmAlarmWatch)
+        DataHandlerWear(context, rxBus, sp, preferences, logger, complicationDataRepository, watchFacePushHelper, eatReminderWatch, phoneAlarmWatch)
     }
 
     @AfterEach

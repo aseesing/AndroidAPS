@@ -548,11 +548,7 @@ internal class StatusViewModelTest {
         assertThat(state.sensorStatus?.age).isEqualTo("8d0h left")
     }
 
-    /**
-     * No length from the sensor: nothing is assumed, the countdown is the same as without a report. Since the
-     * Dexcom G7 driver of PR 5761 the readings are stored as `DEXCOM_G7`, so that is the table's 10 days and
-     * 12 hours, not the life the user set.
-     */
+    /** No length from the sensor: nothing is assumed, the life the user set is used as before. */
     @Test
     fun `a source that reports no session length changes nothing`() = runBlocking<Unit> {
         Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -561,7 +557,7 @@ internal class StatusViewModelTest {
 
         val state = refreshed(newViewModel(texts()))
 
-        assertThat(state.sensorStatus?.age).isEqualTo("8d12h left")
+        assertThat(state.sensorStatus?.age).isEqualTo("8d0h left")
     }
 
     @Test
