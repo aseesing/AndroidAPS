@@ -104,7 +104,7 @@ internal class DataHandlerWearTest : WearTestBase() {
         whenever(sp.contains(R.string.key_location_longitude)).thenReturn(true)
         whenever(sp.contains(R.string.key_day_night_look_phone)).thenReturn(true)
 
-        DataHandlerWear(context, rxBus, sp, preferences, logger, complicationDataRepository, watchFacePushHelper, eatReminderWatch, phoneAlarmWatch, cgmAlarmWatch)
+        DataHandlerWear(context, rxBus, sp, preferences, logger, complicationDataRepository, watchFacePushHelper, eatReminderWatch, phoneAlarmWatch)
 
         verify(sp).remove(R.string.key_location_latitude)
         verify(sp).remove(R.string.key_location_longitude)
