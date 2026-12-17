@@ -118,7 +118,6 @@ bolussnooze_dia_divisor|DoubleKey|true
 boluswizard_percentage|IntKey|true
 bt_watchdog_last|LongNonKey|true
 bt_watchdog|BooleanKey|true
-calibration_entries_valid_from|CalibrationLongKey|false
 car_speech_car_address|CarSpeechStringKey|false
 car_speech_car_name|CarSpeechStringKey|false
 car_speech_change_threshold|CarSpeechIntKey|true
