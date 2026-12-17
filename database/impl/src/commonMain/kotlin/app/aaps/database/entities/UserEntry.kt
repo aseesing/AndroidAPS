@@ -127,6 +127,7 @@ data class UserEntry(
         RUNNING_MODE_UPDATED,
         SCENE_ACTIVATED,
         SCENE_DEACTIVATED,
+        SCENE_CHANGED,
         REMOTE_CONFIG_CHANGED,
         UNKNOWN
         ;
@@ -161,7 +162,7 @@ data class UserEntry(
         BG,                 //From BG plugin => Add One Source per BG Source for Calibration or Sensor Change
         Aidex,
         Dexcom,
-        DexcomOnePlus,
+        DexcomG7,
         Eversense,
         Glimp,
         MM640g,

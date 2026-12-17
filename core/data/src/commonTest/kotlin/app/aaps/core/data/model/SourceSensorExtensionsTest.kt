@@ -1,7 +1,6 @@
 package app.aaps.core.data.model
 
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -19,13 +18,6 @@ class SourceSensorExtensionsTest {
         assertTrue(SourceSensor.DEXCOM_G6.advancedFilteringSupported())
         assertTrue(SourceSensor.DEXCOM_G7.advancedFilteringSupported())
         assertTrue(SourceSensor.DEXCOM_G7.advancedFilteringSupported())
-        assertTrue(SourceSensor.DEXCOM_ONEPLUS_NATIVE.advancedFilteringSupported())
-    }
-
-    @Test
-    fun `dexcom one plus native is found by its text`() {
-        assertEquals(SourceSensor.DEXCOM_ONEPLUS_NATIVE, SourceSensor.fromString("AAPS-DexcomOnePlus"))
-        assertEquals("AAPS-DexcomOnePlus", SourceSensor.DEXCOM_ONEPLUS_NATIVE.text)
     }
 
     @Test
@@ -45,6 +37,14 @@ class SourceSensorExtensionsTest {
     fun `medtronic does not support advanced filtering`() {
         assertFalse(SourceSensor.MM_600_SERIES.advancedFilteringSupported())
         assertFalse(SourceSensor.MM_SIMPLERA.advancedFilteringSupported())
+    }
+
+    @Test
+    fun `identified eversense sensors support advanced filtering without flat bg checks`() {
+        assertTrue(SourceSensor.EVERSENSE_E3.advancedFilteringSupported())
+        assertTrue(SourceSensor.EVERSENSE_365.advancedFilteringSupported())
+        assertFalse(SourceSensor.EVERSENSE_E3.needsFlatBgCheck())
+        assertFalse(SourceSensor.EVERSENSE_365.needsFlatBgCheck())
     }
 
     @Test

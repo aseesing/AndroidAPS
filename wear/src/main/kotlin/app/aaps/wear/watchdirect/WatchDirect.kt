@@ -21,7 +21,6 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventWearToMobile
 import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.wear.R
-import app.aaps.wear.alarm.CgmAlarmWatch
 import app.aaps.wear.comm.DataHandlerWear
 import app.aaps.wear.data.ComplicationDataRepository
 import dev.zacsweers.metro.AppScope
@@ -51,9 +50,8 @@ import kotlinx.coroutines.launch
  * ([EventData.CgmWatchStatus]). The phone checks every watch reading again before the loop gets it.
  *
  * The phone owns the glucose alarms. The watch raises only a low or urgent low of its own, and only
- * while the phone has sent nothing for [WatchDirectReadings.PHONE_SILENT_MS]. It goes through
- * [CgmAlarmWatch], the same notification, vibration and Acknowledge as the alarms the phone sends,
- * and with the same alarm ids, so a later alarm or cancel from the phone replaces it.
+ * while the phone has sent nothing for [WatchDirectReadings.PHONE_SILENT_MS]. See
+ * [WatchLowAlarm].
  *
  * The link needs Android 12 (the Bluetooth permissions it uses); an older watch reports
  * [EventData.CgmWatchState.NOT_SUPPORTED], so the phone shows it as not possible.
@@ -71,7 +69,7 @@ class WatchDirect(
     private val aapsLogger: AAPSLogger,
     private val repository: ComplicationDataRepository,
     private val dataHandler: DataHandlerWear,
-    private val cgmAlarmWatch: CgmAlarmWatch
+    private val watchLowAlarm: WatchLowAlarm
 ) {
 
     /**
@@ -87,7 +85,7 @@ class WatchDirect(
 
     val isSupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    private val link: WatchSensorLink? by lazy { if (isSupported) OnePlusWatchSensorLink(context) else null }
+    private val link: WatchSensorLink? by lazy { if (isSupported) G7WatchSensorLink(context) else null }
 
     /**
      * The time of the newest reading the phone has: the reading's own time, not when its message
@@ -291,6 +289,12 @@ class WatchDirect(
         }
         val address = message.address
         val pairingCode = message.pairingCode
+        // Before the connect below. With new ones a pairing that stopped without them starts again.
+        if (message.pairingCerts?.let { link.savePairingCerts(it) } == true) {
+            aapsLogger.info(LTag.WEAR, "Direct to watch: pairing certificates from the phone stored")
+            refusal = null
+            connectAsked = false
+        }
         // A sensor of its own: the readings of the old one must not go to the phone.
         if (link.address() != null && link.address() != address) forPhone.clear()
         forPhone.setWanted(message.active && message.sendReadings)
@@ -449,26 +453,18 @@ class WatchDirect(
         raisedLowAt = now
         aapsLogger.info(LTag.WEAR, "Direct to watch: ${level.name.lowercase()} ${bg.sgvString} and no reading from the phone; alarm on the watch")
         val urgent = level == WatchDirectReadings.Low.URGENT_LOW
-        cgmAlarmWatch.show(
-            EventData.CgmAlarm(
-                id = alarmId(level),
-                title = context.getString(if (urgent) R.string.watch_direct_urgent_low else R.string.watch_direct_low),
-                message = context.getString(R.string.watch_direct_low_message, bg.sgvString, bg.slopeArrow),
-                vibrationSeconds = if (urgent) URGENT_VIBRATION_S else LOW_VIBRATION_S,
-                urgent = urgent
-            )
+        watchLowAlarm.show(
+            urgent = urgent,
+            title = context.getString(if (urgent) R.string.watch_direct_urgent_low else R.string.watch_direct_low),
+            message = context.getString(R.string.watch_direct_low_message, bg.sgvString, bg.slopeArrow)
         )
     }
 
     private fun clearLowAlarm() {
-        val raised = raisedLow ?: return
+        if (raisedLow == null) return
         raisedLow = null
-        cgmAlarmWatch.remove(alarmId(raised))
+        watchLowAlarm.remove()
     }
-
-    /** The id the phone uses for the same alarm (`CgmAlarmType.id`). */
-    private fun alarmId(level: WatchDirectReadings.Low): String =
-        if (level == WatchDirectReadings.Low.URGENT_LOW) URGENT_LOW_ALARM_ID else LOW_ALARM_ID
 
     /**
      * A notification only when the wearer has to do something: allow Bluetooth, allow unrestricted
@@ -513,14 +509,6 @@ class WatchDirect(
 
         // Clear of the ids DataLayerListenerServiceWear (1, 2, 556677) and the other watch notifications use.
         const val NOTIFICATION_ID = 7972
-
-        /** The ids of `CgmAlarmType.URGENT_LOW` and `CgmAlarmType.LOW` on the phone. */
-        const val URGENT_LOW_ALARM_ID = "urgent_low"
-        const val LOW_ALARM_ID = "low"
-
-        /** About 10 s for an urgent low and 5 s for a low, as before. */
-        const val URGENT_VIBRATION_S = 10
-        const val LOW_VIBRATION_S = 5
 
         /**
          * The watch waits this long before it sends a reading. The rest of the sensor's backfill

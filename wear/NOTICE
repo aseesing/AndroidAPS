@@ -1,7 +1,7 @@
 AAPS watch app - notices for code that came from elsewhere
 
-CgmAlarmWatch (src/main/kotlin/app/aaps/wear/alarm/CgmAlarmWatch.kt)
---------------------------------------------------------------------
+WatchLowAlarm (src/main/kotlin/app/aaps/wear/watchdirect/WatchLowAlarm.kt)
+--------------------------------------------------------------------------
 Adapted from CgmAlarmWear in nightscout/AndroidAPS pull request 5397
 (Dexcom G7 direct, by t1dude), path
 wear/src/main/kotlin/app/aaps/wear/comm/CgmAlarmWear.kt at commit bec1b16ba20:
@@ -10,9 +10,8 @@ https://github.com/nightscout/AndroidAPS/pull/5397
 That code was written for AndroidAPS and is under the same licence as
 AndroidAPS (GNU Affero General Public License v3, see LICENSE.txt at the root
 of this repository). The vibration pattern (pulses at full strength, as an
-alarm vibration that the silent mode of the watch does not block) and the
-Acknowledge round trip to the phone follow it. It does not contain code from
-Trio or from G7SensorKit.
+alarm vibration that the silent mode of the watch does not block) follows it.
+It does not contain code from Trio or from G7SensorKit.
 
 THIRD-PARTY NOTICE — :wear, direct-to-watch
 ===========================================
@@ -30,17 +29,17 @@ the behaviour of nightscout/AndroidAPS pull request 5397, "Dexcom G7 direct"
   - wear/src/main/kotlin/app/aaps/wear/g7/G7WatchActivity.kt
       -> WatchDirect.kt, WatchDirectService.kt, WatchDirectActivity.kt
          (re-built on this repository's own Dexcom ONE+ / G7 driver,
-         :plugins:dexcom_oneplus, through WatchSensorLink; the structure and
+         :plugins:source:dexcomg7:driver, through WatchSensorLink; the structure and
          some text follow the originals)
 
-The phone side (plugins/source, DexcomOnePlusWatchDirectRules and
-DexcomOnePlusWatchHandover) follows
+The phone side (plugins/source/dexcomg7, DexcomG7WatchDirectRules and
+DexcomG7WatchHandover) follows
 cgm/dexcomg7/src/main/kotlin/app/aaps/cgm/dexcomg7/watch/G7WatchHandover.kt of
 the same pull request and commit.
 
 No sensor protocol code was taken from that pull request. The sensor protocol
 used on the watch is this repository's own driver and the vendored xDrip keks
-library (:plugins:libkeks, GPL-3.0, see plugins/libkeks/NOTICE). The protocol
+library (:plugins:source:dexcomg7:libkeks, GPL-3.0, see plugins/source/dexcomg7/libkeks/NOTICE). The protocol
 code of pull request 5397 is itself a port of Trio's G7SensorKit
 (https://github.com/nightscout/Trio), under the MIT license below; it is named
 here because the pull request carries that notice for its G7 code.

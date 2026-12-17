@@ -16,4 +16,7 @@ object PushedWatchfaceId {
 
     /** PERSONAL PATCH: the face loaded on the phone from a Watch Face Format face zip; not embedded */
     const val DESIGN = "design"
+
+    /** Every face, in the order the phone offers them */
+    val ALL = listOf(CWF, WFS)
 }

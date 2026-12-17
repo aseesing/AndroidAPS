@@ -1,0 +1,38 @@
+package app.aaps.plugins.dexcomg7.driver
+
+import android.util.Log
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+internal actual fun g7BleExecutor(): G7BleExecutor = G7AndroidBleExecutor()
+
+/**
+ * The single-threaded executor the driver has always used, behind [G7BleExecutor].
+ *
+ * Daemon, so a stuck session cannot keep the process alive, and named so a thread dump says which
+ * thread is blocked in the handshake.
+ */
+private class G7AndroidBleExecutor : G7BleExecutor {
+
+    private val delegate: ExecutorService = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "G7BleExecutor").apply { isDaemon = true }
+    }
+
+    /** Throws `RejectedExecutionException` after [shutdownNow], exactly as before. */
+    override fun execute(block: () -> Unit) {
+        // PERSONAL PATCH: an exception that escapes a cycle would reach the default handler of the
+        // thread, which ends the whole app and with it the loop. Log it and keep the app running.
+        delegate.execute {
+            try {
+                block()
+            } catch (e: Throwable) {
+                Log.e("G7BleExecutor", "BLE cycle failed, the app goes on", e)
+            }
+        }
+    }
+
+    /** Also interrupts the running cycle, which is what cuts `g7Sleep` short. */
+    override fun shutdownNow() {
+        delegate.shutdownNow()
+    }
+}

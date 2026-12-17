@@ -34,8 +34,8 @@ internal class SourcesExtensionTest {
         assertEquals(UserEntry.Sources.Garmin, Sources.Garmin.toDb())
         assertEquals(Sources.Garmin, UserEntry.Sources.Garmin.fromDb())
 
-        assertEquals(UserEntry.Sources.DexcomOnePlus, Sources.DexcomOnePlus.toDb())
-        assertEquals(Sources.DexcomOnePlus, UserEntry.Sources.DexcomOnePlus.fromDb())
+        assertEquals(UserEntry.Sources.DexcomG7, Sources.DexcomG7.toDb())
+        assertEquals(Sources.DexcomG7, UserEntry.Sources.DexcomG7.fromDb())
     }
 
     @Test

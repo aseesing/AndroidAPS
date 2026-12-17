@@ -18,4 +18,5 @@
     <string name="wear_design_type_wff" comment="One line of an entry in the list of watchface files. WFF is the short name of the Watch Face Format of Wear OS: keep it as it is.">Type: WFF</string>
     <string name="wear_design_type_cwf" comment="One line of an entry in the list of watchface files. CWF is the short name of a design for the AAPS Custom watchface: keep it as it is.">Type: CWF</string>
     <string name="wear_wff_face_on_watch" comment="%1$s = name of a watchface loaded from a file">On the watch: %1$s</string>
+    <string name="wear_pushed_watchface_design_summary" comment="One line under the card of a watchface loaded from a Watch Face Format file">A watchface from a file you loaded with Import designs.</string>
 </resources>
