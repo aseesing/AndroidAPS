@@ -452,7 +452,7 @@ internal class StatusViewModelTest {
     @Test
     fun `a session the source reports counts down to its end, grace included`() = runBlocking<Unit> {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        givenDevices(countdown = true, sensor = SourceSensor.DEXCOM_ONEPLUS_NATIVE)
+        givenDevices(countdown = true, sensor = SourceSensor.DEXCOM_G7)
         givenReportedSession(startedAt = NOW - 2 * DAY)
 
         val state = refreshed(newViewModel(texts()))
@@ -465,7 +465,7 @@ internal class StatusViewModelTest {
     @Test
     fun `a reported session is yellow when less than one day is left`() = runBlocking<Unit> {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        givenDevices(countdown = true, sensor = SourceSensor.DEXCOM_ONEPLUS_NATIVE, sensorAge = 9 * DAY + 14 * HOUR)
+        givenDevices(countdown = true, sensor = SourceSensor.DEXCOM_G7, sensorAge = 9 * DAY + 14 * HOUR)
         givenReportedSession(startedAt = NOW - (9 * DAY + 14 * HOUR))
 
         val state = refreshed(newViewModel(texts()))
@@ -477,7 +477,7 @@ internal class StatusViewModelTest {
     @Test
     fun `a reported session is red in its grace period`() = runBlocking<Unit> {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        givenDevices(countdown = true, sensor = SourceSensor.DEXCOM_ONEPLUS_NATIVE, sensorAge = 10 * DAY + 3 * HOUR)
+        givenDevices(countdown = true, sensor = SourceSensor.DEXCOM_G7, sensorAge = 10 * DAY + 3 * HOUR)
         givenReportedSession(startedAt = NOW - (10 * DAY + 3 * HOUR))
 
         val state = refreshed(newViewModel(texts()))
@@ -489,7 +489,7 @@ internal class StatusViewModelTest {
     @Test
     fun `a reported session is red with a minus after its end`() = runBlocking<Unit> {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        givenDevices(countdown = true, sensor = SourceSensor.DEXCOM_ONEPLUS_NATIVE, sensorAge = 10 * DAY + 15 * HOUR)
+        givenDevices(countdown = true, sensor = SourceSensor.DEXCOM_G7, sensorAge = 10 * DAY + 15 * HOUR)
         givenReportedSession(startedAt = NOW - (10 * DAY + 15 * HOUR))
 
         val state = refreshed(newViewModel(texts()))
@@ -515,7 +515,7 @@ internal class StatusViewModelTest {
     @Test
     fun `a confirmed start is counted from, not an older sensor change`() = runBlocking<Unit> {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        givenDevices(countdown = true, sensor = SourceSensor.DEXCOM_ONEPLUS_NATIVE, sensorAge = 12 * DAY)
+        givenDevices(countdown = true, sensor = SourceSensor.DEXCOM_G7, sensorAge = 12 * DAY)
         givenReportedSession(startedAt = NOW - 2 * DAY, confirmed = true)
 
         val state = refreshed(newViewModel(texts()))
@@ -526,7 +526,7 @@ internal class StatusViewModelTest {
     @Test
     fun `a confirmed start is counted from also when there is no sensor change`() = runBlocking<Unit> {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        givenDevices(countdown = true, sensor = SourceSensor.DEXCOM_ONEPLUS_NATIVE)
+        givenDevices(countdown = true, sensor = SourceSensor.DEXCOM_G7)
         whenever(persistenceLayer.getLastTherapyRecordUpToNow(TE.Type.SENSOR_CHANGE)).thenReturn(null)
         givenReportedSession(startedAt = NOW - 2 * DAY, confirmed = true)
 
@@ -548,22 +548,26 @@ internal class StatusViewModelTest {
         assertThat(state.sensorStatus?.age).isEqualTo("8d0h left")
     }
 
-    /** No length from the sensor: nothing is assumed, the life the user set is used as before. */
+    /**
+     * No length from the sensor: nothing is assumed, the countdown is the same as without a report. Since the
+     * Dexcom G7 driver of PR 5761 the readings are stored as `DEXCOM_G7`, so that is the table's 10 days and
+     * 12 hours, not the life the user set.
+     */
     @Test
     fun `a source that reports no session length changes nothing`() = runBlocking<Unit> {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        givenDevices(countdown = true, sensor = SourceSensor.DEXCOM_ONEPLUS_NATIVE, sensorLife = 240)
+        givenDevices(countdown = true, sensor = SourceSensor.DEXCOM_G7, sensorLife = 240)
         givenReportedSession(startedAt = NOW - 2 * DAY, lengthHours = null)
 
         val state = refreshed(newViewModel(texts()))
 
-        assertThat(state.sensorStatus?.age).isEqualTo("8d0h left")
+        assertThat(state.sensorStatus?.age).isEqualTo("8d12h left")
     }
 
     @Test
     fun `with the countdown off, a reported session changes nothing`() = runBlocking<Unit> {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        givenDevices(countdown = false, sensor = SourceSensor.DEXCOM_ONEPLUS_NATIVE)
+        givenDevices(countdown = false, sensor = SourceSensor.DEXCOM_G7)
         givenReportedSession(startedAt = NOW - 2 * DAY, confirmed = true)
 
         val state = refreshed(newViewModel(texts()))

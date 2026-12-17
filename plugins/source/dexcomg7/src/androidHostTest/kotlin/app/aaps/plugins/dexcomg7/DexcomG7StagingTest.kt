@@ -56,14 +56,14 @@ class DexcomG7StagingTest {
     @Test
     fun `the lifecycle carries the length the sensor reported and its grace period`() {
         val fifteenDays = 15L * 24L * hour + 12L * hour
-        val lc = DexcomOnePlusStaging.computeLifecycle(now - hour, now, fifteenDays)!!
+        val lc = DexcomG7Staging.computeLifecycle(now - hour, now, fifteenDays)!!
         assertThat(lc.sessionLengthMs).isEqualTo(fifteenDays)
-        assertThat(lc.gracePeriodMs).isEqualTo(DexcomOnePlusStaging.SENSOR_GRACE_MS)
+        assertThat(lc.gracePeriodMs).isEqualTo(DexcomG7Staging.SENSOR_GRACE_MS)
     }
 
     @Test
     fun `the lifecycle carries no length when the sensor did not report one`() {
-        val lc = DexcomOnePlusStaging.computeLifecycle(now - hour, now, null)!!
+        val lc = DexcomG7Staging.computeLifecycle(now - hour, now, null)!!
         assertThat(lc.sessionLengthMs).isNull()
         assertThat(lc.gracePeriodMs).isNull()
     }
@@ -71,8 +71,8 @@ class DexcomG7StagingTest {
     @Test
     fun `the start is confirmed only when the store says it is settled`() {
         val start = now - hour
-        assertThat(DexcomOnePlusStaging.computeLifecycle(start, now, startConfirmed = true)!!.confirmedStartEpochMs).isEqualTo(start)
-        assertThat(DexcomOnePlusStaging.computeLifecycle(start, now)!!.confirmedStartEpochMs).isNull()
+        assertThat(DexcomG7Staging.computeLifecycle(start, now, startConfirmed = true)!!.confirmedStartEpochMs).isEqualTo(start)
+        assertThat(DexcomG7Staging.computeLifecycle(start, now)!!.confirmedStartEpochMs).isNull()
     }
 
     // ---- computeStagingState ----

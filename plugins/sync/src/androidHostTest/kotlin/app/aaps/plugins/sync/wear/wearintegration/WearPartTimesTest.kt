@@ -83,7 +83,7 @@ class WearPartTimesTest : TestBaseWithProfile() {
     @Test
     fun aReportedSessionEndsWhereTheSensorSaid() = runBlocking {
         whenever(persistenceLayer.getLastTherapyRecordUpToNow(TE.Type.SENSOR_CHANGE)).thenReturn(change(TE.Type.SENSOR_CHANGE))
-        whenever(persistenceLayer.getLastGlucoseValue()).thenReturn(reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE))
+        whenever(persistenceLayer.getLastGlucoseValue()).thenReturn(reading(SourceSensor.DEXCOM_G7))
         givenReportedSession(startedAt = changed, lengthHours = 372)
         // A 15 day sensor: 15 days and 12 hours, not the critical threshold
         assertThat(sut.sensorEnd()).isEqualTo(changed + 372 * hour)
@@ -107,17 +107,19 @@ class WearPartTimesTest : TestBaseWithProfile() {
     @Test
     fun aSourceThatReportsNoLengthChangesNothing() = runBlocking {
         whenever(persistenceLayer.getLastTherapyRecordUpToNow(TE.Type.SENSOR_CHANGE)).thenReturn(change(TE.Type.SENSOR_CHANGE))
-        whenever(persistenceLayer.getLastGlucoseValue()).thenReturn(reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE))
+        whenever(persistenceLayer.getLastGlucoseValue()).thenReturn(reading(SourceSensor.DEXCOM_G7))
         givenReportedSession(startedAt = changed, lengthHours = null)
-        assertThat(sut.sensorEnd()).isEqualTo(changed + 216 * hour)
+        // The table's 10 days 12 hours for a G7 reading (PR 5761 stores them as DEXCOM_G7)
+        assertThat(sut.sensorEnd()).isEqualTo(changed + 252 * hour)
     }
 
     @Test
     fun aSensorChangeAfterTheReportedSessionIgnoresTheReport() = runBlocking {
         whenever(persistenceLayer.getLastTherapyRecordUpToNow(TE.Type.SENSOR_CHANGE)).thenReturn(change(TE.Type.SENSOR_CHANGE))
-        whenever(persistenceLayer.getLastGlucoseValue()).thenReturn(reading(SourceSensor.DEXCOM_ONEPLUS_NATIVE))
+        whenever(persistenceLayer.getLastGlucoseValue()).thenReturn(reading(SourceSensor.DEXCOM_G7))
         givenReportedSession(startedAt = changed - 5 * 24 * hour, lengthHours = 252, confirmed = true)
-        assertThat(sut.sensorEnd()).isEqualTo(changed + 216 * hour)
+        // The table's 10 days 12 hours for a G7 reading (PR 5761 stores them as DEXCOM_G7)
+        assertThat(sut.sensorEnd()).isEqualTo(changed + 252 * hour)
     }
 
     /** The active source reports [lengthHours] hours (null = not reported), 12 of them grace, from [startedAt]. */
