@@ -54,9 +54,9 @@ OnePlus Watch 2R and other round Wear OS watches.
 
 > [!WARNING]
 > **Not an official AAPS release.** Not reviewed by the AAPS team. AAPS doses insulin: use this
-> only if you understand the code and the risk. The Dexcom ONE+ / G7 driver comes from an open
-> upstream pull request ([#5431](https://github.com/nightscout/AndroidAPS/pull/5431)) that is not yet
-> reviewed, and it is the glucose source of the loop.
+> only if you understand the code and the risk. The Dexcom G7 / ONE+ driver comes from an open
+> upstream pull request ([#5761](https://github.com/nightscout/AndroidAPS/pull/5761), work in progress)
+> that is not yet reviewed, and it is the glucose source of the loop.
 
 ## Install
 
@@ -72,8 +72,7 @@ OnePlus Watch 2R and other round Wear OS watches.
 
 ## Version
 
-Based on AAPS 4.0.1 with the Dexcom ONE+ / G7 pull request #5431 (upstream `dev` at `163078b6b8`);
-each new upstream release is merged in.
+Based on AAPS 4.0.1 with the Dexcom G7 pull request #5761 at `0b2275fce1` (upstream `dev41`, 4.1 development); each new upstream release is merged in.
 
 ## Credits
 

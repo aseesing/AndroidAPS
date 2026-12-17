@@ -10,14 +10,17 @@ has one sentence about the base.
 
 ## Base and branches
 
-The changes 1 to 8 are made on top of upstream **4.0.0** (`master` at `f77abd9b82`). The Dexcom
-ONE+ / G7 driver (the Dexcom ONE+ / G7 pull request) is built on upstream `dev`, so merging it also brought the commits of
-upstream `dev` that came after 4.0.0. Merged now: upstream **4.0.1** (`master` at `9c8787bc00`,
-2026-11-30) and pull request #5431 at `9540936c90` (2026-12-04), which holds upstream `dev` up to
-`163078b6b8` (2026-12-03). So the base of `local/personal` is upstream `dev`, not 4.0.1. Later
-changes are made on top of that.
+The changes 1 to 8 are made on top of upstream **4.0.0** (`master` at `f77abd9b82`). Merged since:
+upstream **4.0.1** (`master` at `9c8787bc00`, 2026-11-30) and the Dexcom G7 / ONE+ driver.
 
-Upstream `dev` calls itself `4.0.2-dev-a`. AAPS sees the `-dev` and then turns the closed loop off
+The driver first came from pull request #5431 (built on upstream `dev`). That pull request was closed
+on 2026-12-14 and replaced by pull request #5761 ("Dexcom native", built on upstream `dev41`). On
+2026-12-17 `local/personal` switched to #5761 at `0b2275fce1` (2026-12-17). That merge used the old
+#5431 head `9540936c90` as its base, so the old driver went out and the new one came in. It also
+brought upstream `dev41` (4.1 development). So the base of `local/personal` is upstream `dev41`, not
+4.0.1. Later changes are made on top of that.
+
+Upstream `dev41` calls itself `4.1.0-dev-a`. AAPS sees the `-dev` and then turns the closed loop off
 unless engineering mode is on. This fork sets the version to **`4.0.1`**, so the closed loop works
 as before.
 
