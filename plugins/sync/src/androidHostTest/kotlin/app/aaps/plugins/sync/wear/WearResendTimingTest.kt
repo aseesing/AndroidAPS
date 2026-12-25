@@ -52,7 +52,6 @@ class WearResendTimingTest : TestBaseWithProfile() {
     @Mock lateinit var eatReminder: EatReminder
     @Mock lateinit var dataHandlerMobile: DataHandlerMobile
     @Mock lateinit var autosensDataStore: AutosensDataStore
-    @Mock lateinit var smbSwitch: SmbSwitch
 
     private lateinit var sut: WearResendTiming
 
