@@ -298,13 +298,14 @@ internal fun WearMainContent(
     // The face the wearer tapped, waiting for their confirmation; null while no dialog is open.
     // Confirmed first because the watch replaces its installed face at once.
     var pendingWatchface by remember { mutableStateOf<String?>(null) }
-    val selectedWatchface = uiState.pushedWatchface // PERSONAL PATCH: three faces, with the one from a face zip
+    val selectedWatchface = uiState.selectedWatchface
     pendingWatchface?.let { face ->
-        // Leaving the complications face loses what was edited on it in the watch face editor:
+        // Leaving a face with complication slots (the complications face, the overview face) loses
+        // what was edited on it in the watch face editor:
         // the runtime drops a face's user configuration when a face of another package name takes
         // the slot. Leaving the custom face loses nothing worth a warning, so only one way says so.
         val message =
-            if (selectedWatchface == PushedWatchfaceId.WFS) SyncStrings.wear_pushed_watchface_confirm_message_from_complications
+            if (selectedWatchface != PushedWatchfaceId.CWF) SyncStrings.wear_pushed_watchface_confirm_message_from_complications
             else SyncStrings.wear_pushed_watchface_confirm_message
         OkCancelDialog(
             title = stringResource(SyncStrings.wear_pushed_watchface_confirm_title),
@@ -322,7 +323,7 @@ internal fun WearMainContent(
     uiState.customWatchfaceNotShown?.let { name ->
         OkDialog(
             title = pushedWatchfaceLabel(PushedWatchfaceId.CWF),
-            message = stringResource(SyncStrings.wear_custom_watchface_not_shown, name),
+            message = stringResource(SyncStrings.wear_custom_watchface_not_shown_on, pushedWatchfaceLabel(selectedWatchface), name),
             onDismiss = onDismissCustomWatchfaceNotShown
         )
     }
@@ -407,6 +408,8 @@ internal fun WearMainContent(
                             customImage = uiState.watchfaceImage,
                             selected = selected,
                             hint = if (selected && installing) stringResource(SyncStrings.wear_pushed_watchface_installing) else null,
+                            // An older wear app does not have this face, and would install the custom one in its place
+                            needsWatchUpdate = face != PushedWatchfaceId.DESIGN && face !in uiState.installableWatchfaces, // PERSONAL PATCH: the face from a file is not embedded, the watch never lists it
                             onUse = { pendingWatchface = face }
                         )
                     }
@@ -479,16 +482,23 @@ internal fun WearMainContent(
 @Composable
 private fun pushedWatchfaceLabel(face: String): String =
     if (face == PushedWatchfaceId.DESIGN) stringResource(KeysStrings.wear_pushed_watchface_design) else // PERSONAL PATCH: the face from a face zip
-    stringResource(if (face == PushedWatchfaceId.CWF) KeysStrings.wear_pushed_watchface_cwf else KeysStrings.wear_pushed_watchface_wfs)
+    stringResource(
+        when (face) {
+            PushedWatchfaceId.CWF      -> KeysStrings.wear_pushed_watchface_cwf
+            PushedWatchfaceId.OVERVIEW -> KeysStrings.wear_pushed_watchface_overview
+            else                       -> KeysStrings.wear_pushed_watchface_wfs
+        }
+    )
 
 /** One line on what a face is for, under its name on the card */
 @Composable
 private fun pushedWatchfaceSummary(face: String): String =
     stringResource(
         when (face) {
-            PushedWatchfaceId.CWF    -> SyncStrings.wear_pushed_watchface_cwf_summary
-            PushedWatchfaceId.DESIGN -> SyncStrings.wear_pushed_watchface_design_summary // PERSONAL PATCH: the face from a face zip
-            else                     -> SyncStrings.wear_pushed_watchface_wfs_summary
+            PushedWatchfaceId.CWF      -> SyncStrings.wear_pushed_watchface_cwf_summary
+            PushedWatchfaceId.OVERVIEW -> SyncStrings.wear_pushed_watchface_overview_summary
+            PushedWatchfaceId.DESIGN   -> SyncStrings.wear_pushed_watchface_design_summary // PERSONAL PATCH: the face from a face zip
+            else                       -> SyncStrings.wear_pushed_watchface_wfs_summary
         }
     )
 
@@ -589,7 +599,8 @@ private fun WatchfaceCarousel(
 
 /**
  * One face: its picture, name and summary. The face on the watch is outlined and says so; the
- * others get the button that installs them. [hint] is a quiet note for a state that passes by
+ * others get the button that installs them. With [needsWatchUpdate] the wear app on the watch is
+ * older than this face: the card says so and has no button. [hint] is a quiet note for a state that passes by
  * itself. [customImage] is the wearer's own zip preview, shown on the custom face's card when one
  * is loaded.
  */
@@ -600,6 +611,7 @@ private fun WatchfaceCard(
     customImage: ImageBitmap?,
     selected: Boolean,
     hint: String?,
+    needsWatchUpdate: Boolean,
     onUse: () -> Unit
 ) {
     val label = name ?: pushedWatchfaceLabel(face) // PERSONAL PATCH: name
@@ -626,8 +638,9 @@ private fun WatchfaceCard(
                 Image(bitmap = customImage, contentDescription = label, modifier = imageModifier, contentScale = ContentScale.Fit)
             } else {
                 val preview = when (face) {
-                    PushedWatchfaceId.CWF    -> R.drawable.cwf_watchface_preview
-                    else                     -> R.drawable.wfs_watchface_preview
+                    PushedWatchfaceId.CWF      -> R.drawable.cwf_watchface_preview
+                    PushedWatchfaceId.OVERVIEW -> R.drawable.overview_watchface_preview
+                    else                       -> R.drawable.wfs_watchface_preview
                 }
                 Image(painter = painterResource(preview), contentDescription = label, modifier = imageModifier, contentScale = ContentScale.Fit)
             }
@@ -644,7 +657,14 @@ private fun WatchfaceCard(
             )
             // The button and the "on the watch" line sit at the bottom whatever the summary's length
             Spacer(modifier = Modifier.weight(1f))
-            if (selected) {
+            if (needsWatchUpdate) {
+                Text(
+                    text = stringResource(SyncStrings.wear_pushed_watchface_update_watch),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            } else if (selected) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
                     Text(

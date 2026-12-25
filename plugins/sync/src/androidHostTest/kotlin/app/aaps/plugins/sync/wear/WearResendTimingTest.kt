@@ -14,6 +14,7 @@ import app.aaps.core.data.model.TT
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.alerts.EatReminderState
 import app.aaps.core.interfaces.aps.AutosensDataStore
+import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.rx.events.EventAutosensCalculationFinished
 import app.aaps.core.interfaces.rx.events.EventLoopUpdateGui
@@ -51,6 +52,7 @@ class WearResendTimingTest : TestBaseWithProfile() {
     @Mock lateinit var eatReminder: EatReminder
     @Mock lateinit var dataHandlerMobile: DataHandlerMobile
     @Mock lateinit var autosensDataStore: AutosensDataStore
+    @Mock lateinit var smbSwitch: SmbSwitch
 
     private lateinit var sut: WearResendTiming
 
@@ -62,10 +64,12 @@ class WearResendTimingTest : TestBaseWithProfile() {
     private val profileSwitches = MutableSharedFlow<List<PS>>()
     private val effectiveProfileSwitches = MutableSharedFlow<List<EPS>>()
     private val eatReminderState = MutableStateFlow<EatReminderState?>(null)
+    private val smbState = MutableStateFlow(SmbSwitch.State(isOn = true, sceneName = null))
     private var lastBg: InMemoryGlucoseValue? = null
 
     @BeforeEach fun prepare() {
         whenever(eatReminder.state).thenReturn(eatReminderState)
+        whenever(smbSwitch.observe()).thenReturn(smbState)
         whenever(persistenceLayer.observeChanges(TT::class)).thenReturn(temporaryTargets)
         whenever(persistenceLayer.observeChanges(RM::class)).thenReturn(runningModes)
         whenever(persistenceLayer.observeChanges(CA::class)).thenReturn(carbs)
@@ -75,7 +79,7 @@ class WearResendTimingTest : TestBaseWithProfile() {
         whenever(iobCobCalculator.ads).thenReturn(autosensDataStore)
         whenever(autosensDataStore.lastBg()).thenAnswer { lastBg }
         whenever(config.appInitialized).thenReturn(true)
-        sut = WearResendTiming(aapsLogger, rxBus, persistenceLayer, eatReminder, iobCobCalculator, config, dataHandlerMobile)
+        sut = WearResendTiming(aapsLogger, rxBus, persistenceLayer, eatReminder, smbSwitch, iobCobCalculator, config, dataHandlerMobile)
     }
 
     /** Starts the timing with a resend that only notes when it ran and why. */
@@ -130,6 +134,20 @@ class WearResendTimingTest : TestBaseWithProfile() {
         eatReminderState.value = EatReminderState(startedAt = 1_000L, endsAt = 901_000L, durationMs = 900_000L)
         at(10_000 + FAST_DELAY_MS)
         assertThat(resends).containsExactly(10_000 + FAST_DELAY_MS to listOf("EatReminderChange"))
+    }
+
+    /** The SMB mark of the overview watchface follows the switch: a change is fast, its first value and a new scene with the same switch are no change. */
+    @Test
+    fun `a change of the SMB switch is resent at once, its first value and another scene with the same switch are not`() = runTest {
+        val resends = collectResends()
+        at(10_000)
+        assertThat(resends).isEmpty()
+        smbState.value = SmbSwitch.State(isOn = true, sceneName = "Sport")
+        at(20_000)
+        assertThat(resends).isEmpty()
+        smbState.value = SmbSwitch.State(isOn = false, sceneName = "Sport")
+        at(20_000 + FAST_DELAY_MS)
+        assertThat(resends).containsExactly(20_000 + FAST_DELAY_MS to listOf("SmbSwitchChange"))
     }
 
     /** b: carbs, a bolus, a profile switch and the running mode go out within 2 s, also while the cycle settles. */

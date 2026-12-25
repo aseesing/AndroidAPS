@@ -22,7 +22,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * - [FAST_DELAY_MS] (2 s): a fast reason goes out at most 2 s after it arrived. The 2 s do not start
  *   again when more events come, so a storm of events cannot hold it back. Fast reasons are:
  *   - a new BG, see [calculationFinished];
- *   - a change the user made outside the database ([Kind.USER_CHANGE]: the eat timer);
+ *   - a change the user made outside the database ([Kind.USER_CHANGE]: the eat timer, the SMB switch);
  *   - a change in the database ([Kind.DATABASE_CHANGE]: a bolus that is not an SMB, carbs, a profile
  *     switch, a temp target, the running mode), see the gap below;
  *   - a calculation or a loop run up to [FOLLOW_WINDOW_MS] after a resend that had a new BG or a
@@ -69,7 +69,7 @@ class WearResendSchedule(private val now: () -> Long) {
         /** A new BG. Always fast, never held by the gap. */
         NEW_BG,
 
-        /** A change the user made that is not in the database: the eat timer. Always fast, never held by the gap. */
+        /** A change the user made that is not in the database: the eat timer, the SMB switch. Always fast, never held by the gap. */
         USER_CHANGE,
 
         /**

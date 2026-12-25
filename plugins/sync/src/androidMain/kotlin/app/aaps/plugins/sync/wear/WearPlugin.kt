@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Watch
 import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.interfaces.aps.SmbSwitch
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -91,6 +92,7 @@ class WearPlugin(
     private val persistenceLayer: PersistenceLayer,
     private val scenes: SceneAutomationApi,
     private val eatReminder: EatReminder,
+    private val smbSwitch: SmbSwitch,
     notificationManager: NotificationManager,
     private val wearNightFace: WearNightFace,
 ) : PluginBaseWithPreferences(

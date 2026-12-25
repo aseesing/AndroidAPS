@@ -195,7 +195,8 @@ enum class StringKey(
         preferenceType = PreferenceType.LIST,
         entriesRefs = mapOf(
             PushedWatchfaceId.WFS to KeysStrings.wear_pushed_watchface_wfs,
-            PushedWatchfaceId.CWF to KeysStrings.wear_pushed_watchface_cwf, // PERSONAL PATCH: a comma, for the next entry
+            PushedWatchfaceId.CWF to KeysStrings.wear_pushed_watchface_cwf,
+            PushedWatchfaceId.OVERVIEW to KeysStrings.wear_pushed_watchface_overview, // PERSONAL PATCH: a comma, for the next entry
             PushedWatchfaceId.DESIGN to KeysStrings.wear_pushed_watchface_design // PERSONAL PATCH: the face from a face zip
         )
     ),

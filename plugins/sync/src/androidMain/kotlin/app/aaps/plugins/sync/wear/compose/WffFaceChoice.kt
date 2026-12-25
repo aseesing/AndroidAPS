@@ -17,12 +17,12 @@ import app.aaps.plugins.sync.SyncStrings
 // The parts of the Wear screen (`WearScreen.kt`) for a Watch Face Format face loaded from a face zip.
 
 /**
- * The faces the wearer can choose between on a watch with Watch Face Push: the two embedded ones, and
- * the face from a file once the watch has one (or while it is the choice).
+ * The faces the wearer can choose between on a watch with Watch Face Push: the embedded ones
+ * ([PushedWatchfaceId.ALL]), and the face from a file once the watch has one (or while it is the choice).
  */
 internal fun pushedFaceChoices(uiState: WearUiState): List<String> =
-    listOf(PushedWatchfaceId.CWF, PushedWatchfaceId.WFS) +
-        listOfNotNull(PushedWatchfaceId.DESIGN.takeIf { uiState.wffFaceName != null || uiState.pushedWatchface == it })
+    PushedWatchfaceId.ALL +
+        listOfNotNull(PushedWatchfaceId.DESIGN.takeIf { uiState.wffFaceName != null || uiState.selectedWatchface == it })
 
 /** The name of the face from a file for its row in the choice, or null for another [face] or when the watch told no name. */
 internal fun wffFaceChoiceLabel(uiState: WearUiState, face: String): String? =
