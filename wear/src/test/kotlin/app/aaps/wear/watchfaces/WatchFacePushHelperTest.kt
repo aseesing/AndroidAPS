@@ -94,7 +94,7 @@ internal class WatchFacePushHelperTest {
 
     @Test
     fun `the phone is told every face this wear app has`() {
-        assertThat(PushedFace.ids).containsExactlyElementsIn(PushedWatchfaceId.ALL)
+        assertThat(PushedFace.ids - PushedWatchfaceId.DESIGN).containsExactlyElementsIn(PushedWatchfaceId.ALL) // PERSONAL PATCH: also the face from a face zip, which is not embedded
     }
 
     @Test
