@@ -52,6 +52,7 @@ class WearResendTimingTest : TestBaseWithProfile() {
     @Mock lateinit var eatReminder: EatReminder
     @Mock lateinit var dataHandlerMobile: DataHandlerMobile
     @Mock lateinit var autosensDataStore: AutosensDataStore
+    @Mock lateinit var smbSwitchSource: SmbSwitch
 
     private lateinit var sut: WearResendTiming
 
@@ -68,7 +69,7 @@ class WearResendTimingTest : TestBaseWithProfile() {
 
     @BeforeEach fun prepare() {
         whenever(eatReminder.state).thenReturn(eatReminderState)
-        whenever(smbSwitch.observe()).thenReturn(smbState)
+        whenever(smbSwitchSource.observe()).thenReturn(smbState)
         whenever(persistenceLayer.observeChanges(TT::class)).thenReturn(temporaryTargets)
         whenever(persistenceLayer.observeChanges(RM::class)).thenReturn(runningModes)
         whenever(persistenceLayer.observeChanges(CA::class)).thenReturn(carbs)
@@ -78,7 +79,7 @@ class WearResendTimingTest : TestBaseWithProfile() {
         whenever(iobCobCalculator.ads).thenReturn(autosensDataStore)
         whenever(autosensDataStore.lastBg()).thenAnswer { lastBg }
         whenever(config.appInitialized).thenReturn(true)
-        sut = WearResendTiming(aapsLogger, rxBus, persistenceLayer, eatReminder, smbSwitch, iobCobCalculator, config, dataHandlerMobile)
+        sut = WearResendTiming(aapsLogger, rxBus, persistenceLayer, eatReminder, smbSwitchSource, iobCobCalculator, config, dataHandlerMobile)
     }
 
     /** Starts the timing with a resend that only notes when it ran and why. */
