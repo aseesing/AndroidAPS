@@ -33,7 +33,7 @@ class WearPluginWatchApiLevelTest : TestBaseWithProfile() {
     @BeforeEach fun prepare() {
         wearPlugin = WearPlugin(
             aapsLogger, rh, preferences, rxBus, context, dataHandlerMobile, dataLayerListenerServiceMobileHelper, config,
-            BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)), persistenceLayer, scenes, eatReminder, mock(), mock()
+            BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)), persistenceLayer, scenes, eatReminder, mock(), mock(), mock()
         )
     }
 
