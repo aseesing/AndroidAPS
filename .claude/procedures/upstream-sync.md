@@ -20,6 +20,11 @@ on 2026-12-14 and replaced by pull request #5761 ("Dexcom native", built on upst
 brought upstream `dev41` (4.1 development). So the base of `local/personal` is upstream `dev41`, not
 4.0.1. Later changes are made on top of that.
 
+On 2026-12-17 upstream merged #5761 into `dev41`. Since 2026-12-25 (user decision) `local/personal`
+follows upstream `dev41` itself, together with upstream `master` for releases. Last merged: `dev41`
+at `de07822c09` (2026-12-25). It brought a large rework of the Omnipod Dash driver (shared code with
+Omnipod 5, Kotlin Multiplatform, no Bluetooth bonding).
+
 Upstream `dev41` calls itself `4.1.0-dev-a`. AAPS sees the `-dev` and then turns the closed loop off
 unless engineering mode is on. This fork sets the version to **`4.0.1`**, so the closed loop works
 as before.
@@ -81,14 +86,13 @@ hooks in existing files, and their own strings file. Our own files start with a
 `PERSONAL PATCH` header; newer hooks in upstream files are marked with a `// PERSONAL PATCH`
 comment.
 
-Since the Dexcom ONE+ / G7 driver (the Dexcom ONE+ / G7 pull request), `local/personal` holds a merge of upstream `dev`.
-A rebase onto a new `master` would have to move all those `dev` commits too, so **merge** instead:
+`local/personal` holds a merge of upstream `dev41`. A rebase onto a new `master` would have to move
+all those `dev41` commits too, so **merge** instead:
 
-1. Fetch upstream: `git fetch https://github.com/nightscout/AndroidAPS dev:refs/remotes/upstream/dev`
-   (or the new release tag).
-2. Merge it into `local/personal`: `git merge upstream/dev`. Solve conflicts where git stops.
-   When pull request #5431 is merged upstream, its commits come in this way and nothing else is
-   needed for it.
+1. Fetch upstream: `git fetch origin` (`origin` is nightscout/AndroidAPS).
+2. Merge `origin/dev41` into `local/personal`, then `origin/master` when it has a new release. Solve
+   conflicts where git stops. Keep `appVersion` in `buildSrc/src/main/kotlin/Versions.kt` without
+   `-dev`, or AAPS turns the closed loop off.
 3. Run the `wear`, `plugins/sync`, `plugins/source` and `ui` tests, build, and push with a normal
    `git push` (a merge does not rewrite commits).
 4. Change the base in "Base and branches" above, and the one "Version" sentence at the end of `.github/README.md`.

@@ -54,9 +54,10 @@ OnePlus Watch 2R and other round Wear OS watches.
 
 > [!WARNING]
 > **Not an official AAPS release.** Not reviewed by the AAPS team. AAPS doses insulin: use this
-> only if you understand the code and the risk. The Dexcom G7 / ONE+ driver comes from an open
-> upstream pull request ([#5761](https://github.com/nightscout/AndroidAPS/pull/5761), work in progress)
-> that is not yet reviewed, and it is the glucose source of the loop.
+> only if you understand the code and the risk. This build follows upstream `dev41`, the
+> development line of AAPS 4.1, not a release. The Dexcom G7 / ONE+ driver (pull request
+> [#5761](https://github.com/nightscout/AndroidAPS/pull/5761), merged into `dev41`) and the Omnipod
+> Dash driver come from there.
 
 ## Install
 
@@ -72,7 +73,7 @@ OnePlus Watch 2R and other round Wear OS watches.
 
 ## Version
 
-Based on AAPS 4.0.1 with the Dexcom G7 pull request #5761 at `0b2275fce1` (upstream `dev41`, 4.1 development); each new upstream release is merged in.
+Based on upstream `dev41` (AAPS 4.1 development) at `de07822c09` (2026-12-25), which holds AAPS 4.0.1 and the Dexcom G7 driver of pull request #5761; new `dev41` and release commits are merged in.
 
 ## Credits
 
