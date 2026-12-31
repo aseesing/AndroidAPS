@@ -7,6 +7,7 @@ import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TDD
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.data.pump.defs.PumpModel
 import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.ue.LogSource
 import app.aaps.core.data.ue.Sources
@@ -52,6 +53,7 @@ import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.shared.tests.generatedTextResolver
+import app.aaps.shared.tests.testPumpModelWithId
 import app.aaps.ui.UiStringsValues
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CompletableDeferred
@@ -368,7 +370,7 @@ internal class StatusViewModelTest {
     @Test
     fun `with the countdown on, a sensor and pump with no known end show their age`() = runBlocking<Unit> {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        givenDevices(countdown = true, sensor = SourceSensor.LIBRE_2, pumpType = PumpType.MEDTRUM_NANO)
+        givenDevices(countdown = true, sensor = SourceSensor.LIBRE_2, pumpModel = testPumpModelWithId("MEDTRUM_NANO"))
 
         val state = refreshed(newViewModel(texts()))
 
@@ -625,12 +627,12 @@ internal class StatusViewModelTest {
     /**
      * A sensor changed [sensorAge] ago (2 days by default) and a cannula (or pod) and insulin changed 60
      * hours ago, with the default thresholds. The newest BG reading comes from [sensor], the active pump
-     * is [pumpType], and the user set [sensorLife] hours as the sensor life (0 = not set).
+     * is [pumpModel], and the user set [sensorLife] hours as the sensor life (0 = not set).
      */
     private suspend fun givenDevices(
         countdown: Boolean,
         sensor: SourceSensor = SourceSensor.DEXCOM_G6,
-        pumpType: PumpType = PumpType.OMNIPOD_DASH,
+        pumpModel: PumpModel = testPumpModelWithId("OMNIPOD_DASH"),
         sensorLife: Int = 0,
         sensorAge: Long = 2 * DAY
     ) {
@@ -648,7 +650,7 @@ internal class StatusViewModelTest {
         whenever(preferences.get(IntKey.OverviewCageCritical)).thenReturn(72)
         whenever(preferences.get(IntKey.OverviewIageWarning)).thenReturn(72)
         whenever(preferences.get(IntKey.OverviewIageCritical)).thenReturn(144)
-        whenever(activePlugin.activePump.model()).thenReturn(pumpType)
+        whenever(activePlugin.activePump.model()).thenReturn(pumpModel)
         val sensorChange = TE(timestamp = NOW - sensorAge, type = TE.Type.SENSOR_CHANGE, glucoseUnit = GlucoseUnit.MGDL)
         val insulinChange = TE(timestamp = NOW - 60 * HOUR, type = TE.Type.INSULIN_CHANGE, glucoseUnit = GlucoseUnit.MGDL)
         val cannulaChange = TE(timestamp = NOW - 60 * HOUR, type = TE.Type.CANNULA_CHANGE, glucoseUnit = GlucoseUnit.MGDL)

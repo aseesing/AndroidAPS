@@ -9,7 +9,6 @@ import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TrendArrow
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.source.BgSource
@@ -17,6 +16,7 @@ import app.aaps.core.interfaces.source.CgmSensorLifecycle
 import app.aaps.core.interfaces.source.CgmSensorStatusProvider
 import app.aaps.core.keys.IntKey
 import app.aaps.shared.tests.TestBaseWithProfile
+import app.aaps.shared.tests.testPumpModelWithId
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -64,7 +64,7 @@ class WearPartTimesTest : TestBaseWithProfile() {
     fun aPodEndsAfterEightyHours() = runBlocking {
         whenever(persistenceLayer.getLastTherapyRecordUpToNow(TE.Type.CANNULA_CHANGE)).thenReturn(change(TE.Type.CANNULA_CHANGE))
         val pod: PumpWithConcentration = mock()
-        whenever(pod.model()).thenReturn(PumpType.OMNIPOD_DASH)
+        whenever(pod.model()).thenReturn(testPumpModelWithId("OMNIPOD_DASH"))
         whenever(activePlugin.activePump).thenReturn(pod)
         assertThat(sut.pumpEnd()).isEqualTo(changed + 80 * hour)
     }

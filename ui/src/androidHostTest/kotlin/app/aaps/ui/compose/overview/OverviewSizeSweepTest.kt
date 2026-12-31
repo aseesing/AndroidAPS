@@ -30,12 +30,12 @@ import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TDD
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.overview.graph.TbrState
 import app.aaps.core.interfaces.overview.SmbState
 import app.aaps.core.interfaces.utils.TimeDiff
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
+import app.aaps.shared.tests.testPumpModelWithId
 import app.aaps.ui.compose.main.TempTargetChipState
 import app.aaps.ui.compose.overview.statusLights.StatusViewModel
 import app.aaps.ui.compose.testing.AapsScreenFixture
@@ -252,7 +252,7 @@ class OverviewSizeSweepTest {
             whenever(reading.sourceSensor).thenReturn(SourceSensor.DEXCOM_G6)
             whenever(viewModels.persistenceLayer.getLastGlucoseValue()).thenReturn(reading)
         }
-        whenever(viewModels.activePump.model()).thenReturn(PumpType.OMNIPOD_DASH)
+        whenever(viewModels.activePump.model()).thenReturn(testPumpModelWithId("OMNIPOD_DASH")) // PERSONAL PATCH
         whenever(screen.preferences.get(BooleanKey.OverviewStatusLightsCountdown)).thenReturn(true)
     }
 

@@ -1,7 +1,8 @@
 package app.aaps.ui.compose.overview.statusLights
 
 import app.aaps.core.data.model.SourceSensor
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
+import app.aaps.core.data.pump.defs.PumpModelId
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.ui.compose.StatusLevel
 import app.aaps.shared.tests.generatedTextResolver
@@ -18,7 +19,7 @@ internal class StatusTimeLeftTest {
     private lateinit var sut: StatusTimeLeft
 
     private val g6 = DeviceLifetime.of(SourceSensor.DEXCOM_G6)!!
-    private val pod = DeviceLifetime.of(PumpType.OMNIPOD_DASH)!!
+    private val pod = DeviceLifetime.of(PumpModelId("OMNIPOD_DASH"))!!
 
     /** Not a real model: 10 days and a 12 hour grace period, to test the grace period on a long life. */
     private val tenDaysWithGrace = DeviceLifetime(lifetimeHours = 240, graceHours = 12)
@@ -37,14 +38,14 @@ internal class StatusTimeLeftTest {
         assertThat(g6.graceHours).isEqualTo(0)
         assertThat(pod.lifetimeHours).isEqualTo(72)
         assertThat(pod.graceHours).isEqualTo(8)
-        assertThat(DeviceLifetime.of(PumpType.OMNIPOD_EROS)?.lifetimeHours).isEqualTo(72)
+        assertThat(DeviceLifetime.of(PumpModelId("OMNIPOD_EROS"))?.lifetimeHours).isEqualTo(72)
         // A 10 day and a 15 day G7 send the same label, so its end is not known
         assertThat(DeviceLifetime.of(SourceSensor.DEXCOM_G7)).isNull()
         assertThat(DeviceLifetime.of(SourceSensor.LIBRE_2)).isNull()
         assertThat(DeviceLifetime.of(SourceSensor.DEXCOM_UNKNOWN)).isNull()
         assertThat(DeviceLifetime.of(null as SourceSensor?)).isNull()
-        assertThat(DeviceLifetime.of(PumpType.MEDTRUM_NANO)).isNull()
-        assertThat(DeviceLifetime.of(null as PumpType?)).isNull()
+        assertThat(DeviceLifetime.of(PumpModelId("MEDTRUM_NANO"))).isNull()
+        assertThat(DeviceLifetime.of(null as PumpModel?)).isNull()
     }
 
     @Test
