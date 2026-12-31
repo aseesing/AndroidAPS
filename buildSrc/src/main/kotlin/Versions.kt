@@ -7,7 +7,8 @@ object Versions {
     // On change edit aaps-ci.yml
     // PERSONAL PATCH: upstream dev41 says "4.1.0-dev-a". Without "-dev" AAPS does not see a dev build,
     // so the closed loop works without engineering mode (see .github/README.md, base and branches).
-    const val appVersion = "4.0.1"
+    // The number is the newest upstream release on master.
+    const val appVersion = "4.0.2"
     const val versionCode = 1500
 
     const val compileSdk = 37
