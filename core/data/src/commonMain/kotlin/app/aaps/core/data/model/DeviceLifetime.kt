@@ -4,7 +4,8 @@
 // ============================================================================================
 package app.aaps.core.data.model
 
-import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.pump.defs.PumpModel
+import app.aaps.core.data.pump.defs.PumpModelId
 
 /**
  * How long a sensor or pod works, as the maker gives it: [lifetimeHours], then [graceHours] more
@@ -14,10 +15,10 @@ import app.aaps.core.data.pump.defs.PumpType
  * watch counts down to the user's own critical threshold.
  *
  * Only the watch uses this table (the sensor and pump hands of the D2 face, through `WearPartTimes`
- * in `:plugins:sync`). The status lights on the phone use the upstream table
+ * in `:plugins:sync`). The status lights on the phone use the personal table
  * `app.aaps.ui.compose.overview.statusLights.DeviceLifetime` in `:ui`, which `:plugins:sync` cannot
  * reach. The two differ on purpose: this one still counts a Dexcom G7 as 10 days + 12 h, as the watch
- * always did, while the upstream one leaves the G7 out (a 15 day G7 sends the same label) and uses the
+ * always did, while the one in `:ui` leaves the G7 out (a 15 day G7 sends the same label) and uses the
  * "Sensor life" setting instead. The G6 and pod entries are the same in both: change them together.
  *
  * Both come after the session a glucose source read from its own sensor (the Dexcom ONE+ / G7
@@ -25,7 +26,7 @@ import app.aaps.core.data.pump.defs.PumpType
  * count to that same end, and this table is not used for the sensor.
  *
  * This is a personal addition, not in upstream AAPS. The table lives here, in its own file, and not
- * in the [SourceSensor] and [PumpType] enums, so that a new AAPS release merges without conflicts.
+ * in the [SourceSensor] enum or the pump models, so that a new AAPS release merges without conflicts.
  */
 class DeviceLifetime(val lifetimeHours: Int, val graceHours: Int) {
 
@@ -50,11 +51,17 @@ class DeviceLifetime(val lifetimeHours: Int, val graceHours: Int) {
         }
 
         /** The active pump. A pod also holds the insulin, so its end is the end of the insulin too. */
-        fun of(pump: PumpType?): DeviceLifetime? = when (pump) {
+        fun of(pump: PumpModel?): DeviceLifetime? = of(pump?.id)
+
+        /** The pump with the model [id]; each driver defines its own id (`OmnipodDashPumpModel`). */
+        fun of(id: PumpModelId?): DeviceLifetime? = when (id) {
             // 3 days, then 8 more hours until the pod stops itself. The DASH driver uses the same
             // 8 hours for its own expiry alerts.
-            PumpType.OMNIPOD_EROS, PumpType.OMNIPOD_DASH -> DeviceLifetime(lifetimeHours = 72, graceHours = 8)
-            else                                         -> null
+            OMNIPOD_EROS, OMNIPOD_DASH -> DeviceLifetime(lifetimeHours = 72, graceHours = 8)
+            else                       -> null
         }
+
+        private val OMNIPOD_EROS = PumpModelId("OMNIPOD_EROS")
+        private val OMNIPOD_DASH = PumpModelId("OMNIPOD_DASH")
     }
 }
