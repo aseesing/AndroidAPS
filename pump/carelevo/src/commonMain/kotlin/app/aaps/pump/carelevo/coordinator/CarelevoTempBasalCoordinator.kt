@@ -1,6 +1,5 @@
 package app.aaps.pump.carelevo.coordinator
 
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -8,6 +7,7 @@ import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.pump.PumpRate
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.pump.carelevo.CarelevoPumpModel
 import app.aaps.pump.carelevo.ble.CarelevoBleSession
 import app.aaps.pump.carelevo.ble.commands.InfusionInfoResponse
 import app.aaps.pump.carelevo.ble.commands.TempBasalCancelCommand
@@ -20,16 +20,16 @@ import app.aaps.pump.carelevo.domain.usecase.basal.CarelevoStartTempBasalInfusio
 import app.aaps.pump.carelevo.domain.usecase.basal.model.StartTempBasalInfusionRequestModel
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.Provider
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.runBlocking
 
 @SingleIn(AppScope::class)
-class CarelevoTempBasalCoordinator @Inject constructor(
+@Inject
+class CarelevoTempBasalCoordinator(
     private val aapsLogger: AAPSLogger,
     private val dateUtil: DateUtil,
     private val pumpSync: PumpSync,
-    private val pumpEnactResultProvider: Provider<PumpEnactResult>,
+    private val pumpEnactResultProvider: () -> PumpEnactResult,
     private val carelevoPatch: CarelevoPatch,
     private val bleSession: CarelevoBleSession,
     private val startTempBasalInfusionUseCase: CarelevoStartTempBasalInfusionUseCase,
@@ -83,7 +83,7 @@ class CarelevoTempBasalCoordinator @Inject constructor(
         val ended = pumpSync.syncStopTemporaryBasalWithPumpId(
             timestamp = now,
             endPumpId = now,
-            pumpType = PumpType.CAREMEDI_CARELEVO,
+            pumpType = CarelevoPumpModel,
             pumpSerial = serialNumber
         )
         if (!ended) return
@@ -146,7 +146,7 @@ class CarelevoTempBasalCoordinator @Inject constructor(
                         isAbsolute = true,
                         type = tbrType,
                         pumpId = dateUtil.now(),
-                        pumpType = PumpType.CAREMEDI_CARELEVO,
+                        pumpType = CarelevoPumpModel,
                         pumpSerial = serialNumber
                     )
                 }
@@ -207,7 +207,7 @@ class CarelevoTempBasalCoordinator @Inject constructor(
                         isAbsolute = false,
                         type = tbrType,
                         pumpId = dateUtil.now(),
-                        pumpType = PumpType.CAREMEDI_CARELEVO,
+                        pumpType = CarelevoPumpModel,
                         pumpSerial = serialNumber
                     )
                 }
@@ -259,7 +259,7 @@ class CarelevoTempBasalCoordinator @Inject constructor(
                     pumpSync.syncStopTemporaryBasalWithPumpId(
                         timestamp = dateUtil.now(),
                         endPumpId = dateUtil.now(),
-                        pumpType = PumpType.CAREMEDI_CARELEVO,
+                        pumpType = CarelevoPumpModel,
                         pumpSerial = serialNumber
                     )
                 }

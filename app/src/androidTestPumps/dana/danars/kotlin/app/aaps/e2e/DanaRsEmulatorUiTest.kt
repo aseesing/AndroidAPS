@@ -5,7 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.aaps.ComposeMainActivity
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.plugin.PluginType
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.ExternalOption
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.pump.DetailedBolusInfo
 import app.aaps.core.interfaces.pump.PumpSync
@@ -18,6 +18,7 @@ import app.aaps.pump.dana.DanaPump
 import app.aaps.pump.dana.emulator.ReviewRecordCodes
 import app.aaps.pump.dana.keys.DanaStringComposedKey
 import app.aaps.pump.dana.keys.DanaStringNonKey
+import app.aaps.pump.danars.DanaRSOptions
 import app.aaps.pump.danars.DanaRSPlugin
 import app.aaps.pump.danars.di.DanaRSAccessors
 import app.aaps.pump.danars.emulator.DanaRsPumpSide
@@ -85,19 +86,19 @@ class DanaRsEmulatorUiTest : AbstractDanaEmulatorUiTest() {
     // ---- pump-specific hooks --------------------------------------------------------------------
 
 
-    override fun seedPairedPump(variant: ExternalOptions) {
+    override fun seedPairedPump(variant: ExternalOption) {
         seedPairedDanaPump(variant)
         seedDanaAsActivePump()
     }
 
     override fun tearDownPump() {
-        runCatching { danaRSPlugin.disconnect("test end") }
+        val _ = runCatching { danaRSPlugin.disconnect("test end") }
         // Disconnect first, then await: the emulator defers some responses onto their own threads
         // (v1's pairing key most of all); sendResponse drops them once disconnected, and this makes
         // sure they are actually done before the next test seeds a fresh pump.
-        runCatching { if (::emulator.isInitialized) emulator.awaitPendingCallbacks() }
+        val _ = runCatching { if (::emulator.isInitialized) emulator.awaitPendingCallbacks() }
         // Unbind before the graph dies, or the service crashes the process.
-        runCatching { danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, false) }
+        val _ = runCatching { danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, false) }
     }
 
     override fun requestStatusRead() {
@@ -133,7 +134,7 @@ class DanaRsEmulatorUiTest : AbstractDanaEmulatorUiTest() {
      * (see [seedPairingFor]). Seeding the matching keys is also what lets the driver reconnect
      * without a PIN/password screen no test could answer.
      */
-    private fun seedPairedDanaPump(variant: ExternalOptions) {
+    private fun seedPairedDanaPump(variant: ExternalOption) {
         preferences.put(DanaStringNonKey.RsName, DEVICE_NAME)
         preferences.put(DanaStringNonKey.MacAddress, DEVICE_ADDRESS)
         preferences.put(DanaStringNonKey.Password, PASSWORD)
@@ -150,15 +151,15 @@ class DanaRsEmulatorUiTest : AbstractDanaEmulatorUiTest() {
     }
 
     /** Seeds the app-side encryption keys for [variant], matching the emulator's own defaults. */
-    private fun seedPairingFor(variant: ExternalOptions) {
+    private fun seedPairingFor(variant: ExternalOption) {
         when (variant) {
-            ExternalOptions.EMULATE_DANA_BLE5  -> {
+            DanaRSOptions.EMULATE_DANA_BLE5  -> {
                 preferences.put(DanaStringComposedKey.Ble5PairingKey, DEVICE_NAME, value = BLE5_PAIRING_KEY)
                 // Pump side of the same key — a mismatch fails the handshake rather than the assertion.
                 emulator.pumpState.ble5PairingKey = BLE5_PAIRING_KEY
             }
 
-            ExternalOptions.EMULATE_DANA_RS_V3 -> {
+            DanaRSOptions.EMULATE_DANA_RS_V3 -> {
                 val encoder = Base64.getEncoder()
                 val state = emulator.pumpState
                 preferences.put(DanaStringComposedKey.V3ParingKey, DEVICE_NAME, value = encoder.encodeToString(state.v3PairingKey))
@@ -207,7 +208,7 @@ class DanaRsEmulatorUiTest : AbstractDanaEmulatorUiTest() {
      */
     @Test
     fun danaPumpUi_readsAndWritesTheEmulatedPump() {
-        bringUp(ExternalOptions.EMULATE_DANA_BLE5)
+        bringUp(DanaRSOptions.EMULATE_DANA_BLE5)
         assertActivePumpIsThisDana()
         val scenario = ActivityScenario.launch(ComposeMainActivity::class.java)
         try {
@@ -238,11 +239,11 @@ class DanaRsEmulatorUiTest : AbstractDanaEmulatorUiTest() {
      * one pass in the BLE5 test above.
      */
     @Test
-    fun danaInsulinDelivery_overV1Handshake() = deliverOverHandshake(ExternalOptions.EMULATE_DANA_RS_V1)
+    fun danaInsulinDelivery_overV1Handshake() = deliverOverHandshake(DanaRSOptions.EMULATE_DANA_RS_V1)
 
     /** The same over the RSv3 (stateful randomSyncKey) handshake. */
     @Test
-    fun danaInsulinDelivery_overV3Handshake() = deliverOverHandshake(ExternalOptions.EMULATE_DANA_RS_V3)
+    fun danaInsulinDelivery_overV3Handshake() = deliverOverHandshake(DanaRSOptions.EMULATE_DANA_RS_V3)
 
     /**
      * "Which insulin is in use" is derived from the running profile — proven here end to end, against a real
@@ -255,7 +256,7 @@ class DanaRsEmulatorUiTest : AbstractDanaEmulatorUiTest() {
      */
     @Test
     fun insulinInUse_comesFromTheRunningProfileNotTheCatalogue() {
-        bringUp(ExternalOptions.EMULATE_DANA_RS_V3)
+        bringUp(DanaRSOptions.EMULATE_DANA_RS_V3)
         val activated = insulinManager.insulins.first() // what activateSeededProfile() switched to
 
         // The mirror is refreshed off the EPS observer, so it lands shortly after the switch.
@@ -295,7 +296,7 @@ class DanaRsEmulatorUiTest : AbstractDanaEmulatorUiTest() {
     }
 
     /** Brings [variant] up with no screen, reads its status until it is ready, then delivers through the queue. */
-    private fun deliverOverHandshake(variant: ExternalOptions) {
+    private fun deliverOverHandshake(variant: ExternalOption) {
         bringUp(variant)
         assertActivePumpIsThisDana()
         try {
@@ -551,7 +552,7 @@ class DanaRsEmulatorUiTest : AbstractDanaEmulatorUiTest() {
 
     /** The exact inputs ComposeMainActivity's `showPumpSetup` reads, sampled at failure time. */
     private fun logPumpState(tag: String) {
-        runCatching {
+        val _ = runCatching {
             val pump = activePlugin.activePumpInternal as PluginBase
             android.util.Log.e(
                 tag,
@@ -560,7 +561,7 @@ class DanaRsEmulatorUiTest : AbstractDanaEmulatorUiTest() {
                     "suspended=${activePlugin.activePump.isSuspended()}"
             )
         }
-        runCatching {
+        val _ = runCatching {
             val s = emulator.pumpState
             android.util.Log.e(
                 tag,

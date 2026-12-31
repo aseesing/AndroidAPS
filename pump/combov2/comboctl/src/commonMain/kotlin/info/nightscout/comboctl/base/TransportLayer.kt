@@ -11,6 +11,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private val logger = Logger.get("TransportLayer")
@@ -418,6 +420,10 @@ object TransportLayer {
             return MachineAuthCode(macBytes)
         }
 
+        /**
+         * The text for the log. The payload of a KEY_RESPONSE packet is left out: it has the two
+         * permanent keys of the pump, and only the pairing PIN protects them.
+         */
         override fun toString() =
             "version: ${version.toHexString(2)}" +
                 "  command: ${command.name}" +
@@ -426,7 +432,8 @@ object TransportLayer {
                 "  address: ${address.toHexString(2)}" +
                 "  nonce: $nonce" +
                 "  MAC: $machineAuthenticationCode" +
-                "  payload: ${payload.size} byte(s): [${payload.toHexString()}]"
+                "  payload: ${payload.size} byte(s): " +
+                (if (command == Command.KEY_RESPONSE) "<not shown>" else "[${payload.toHexString()}]")
     }
 
     /**
@@ -634,6 +641,10 @@ object TransportLayer {
         // Used for throttling the output.
         private var lastSentPacketTimestamp: Long? = null
 
+        // Lets one packet at a time wait for its turn and go out. The packet receiver sends its
+        // ACK_RESPONSE packets while other coroutines send theirs, and sendInternal() suspends.
+        private val sendMutex = Mutex()
+
         // The last PacketReceiverException encountered in the
         // packet receiver coroutine.
         private var lastPacketReceiverException: PacketReceiverException? = null
@@ -832,7 +843,7 @@ object TransportLayer {
             }
 
             if (!receiverIsOK())
-                throw Error("Packet receiver channel failed for unknown reason")
+                throw receiverStoppedException()
 
             sendInternal(packetInfo)
         }
@@ -874,7 +885,7 @@ object TransportLayer {
             }
 
             if (!receiverIsOK())
-                throw Error("Packet receiver channel failed for unknown reason")
+                throw receiverStoppedException()
 
             logger(LogLevel.VERBOSE) {
                 if (expectedCommand == null)
@@ -899,6 +910,20 @@ object TransportLayer {
          *************************************/
 
         private fun receiverIsOK() = packetReceiverJob?.isActive == true
+
+        /**
+         * The reason to report when the receiver is no longer running.
+         *
+         * The recorded exception is read again here. The receiver runs in another coroutine, so it can
+         * fail and end between the first look at that exception and the [receiverIsOK] check. There is no
+         * recorded exception if the scope of the receiver was cancelled before the receiver started.
+         *
+         * This must not be an `Error`. The callers handle a failed connection by catching exceptions, so
+         * an `Error` would crash the app.
+         */
+        private fun receiverStoppedException(): PacketReceiverException =
+            lastPacketReceiverException
+                ?: PacketReceiverException(ComboException("Packet receiver is not running and recorded no reason"))
 
         private fun startInternal(
             packetReceiverScope: CoroutineScope,
@@ -953,6 +978,10 @@ object TransportLayer {
         }
 
         private suspend fun sendInternal(packetInfo: OutgoingPacketInfo) = withContext(sequencedDispatcher) {
+            sendMutex.withLock { sendWhenItsTurnComes(packetInfo) }
+        }
+
+        private suspend fun sendWhenItsTurnComes(packetInfo: OutgoingPacketInfo) {
             // It is important to throttle the output to not overload
             // the Combo's packet ring buffer. Otherwise, old packets
             // get overwritten by new ones, and the Combo begins to
@@ -961,19 +990,20 @@ object TransportLayer {
             // check how much time has passed since the last packet
             // transmission. If less than 200 ms have passed, we wait
             // with delay() until a total of 200 ms elapsed.
+            //
+            // The timestamp is taken when a packet has been sent. It used to be the time before
+            // the delay(), so a packet that had waited was followed too early by the next one
+            // (#5811). That rarely showed, because each packet also waited until its nonce was
+            // saved, over 100 ms (#5521).
 
-            val elapsedTime = getElapsedTimeInMs()
-
-            if (lastSentPacketTimestamp != null) {
-                val timePassed = elapsedTime - lastSentPacketTimestamp!!
+            lastSentPacketTimestamp?.let { lastSent ->
+                val timePassed = getElapsedTimeInMs() - lastSent
                 if (timePassed < PACKET_SEND_INTERVAL_IN_MS) {
                     val waitPeriod = PACKET_SEND_INTERVAL_IN_MS - timePassed
                     logger(LogLevel.VERBOSE) { "Waiting for $waitPeriod ms until a packet can be sent" }
                     delay(waitPeriod)
                 }
             }
-
-            lastSentPacketTimestamp = elapsedTime
 
             // Proceed with sending the packet.
             // Do this in a NonCancellable context to prevent cancellations
@@ -995,7 +1025,11 @@ object TransportLayer {
                 val packet = produceOutgoingPacket(packetInfo)
 
                 logger(LogLevel.VERBOSE) { "Sending transport layer packet: $packet" }
-                comboIO.send(packet.toByteList())
+                try {
+                    comboIO.send(packet.toByteList())
+                } finally {
+                    lastSentPacketTimestamp = getElapsedTimeInMs()
+                }
                 logger(LogLevel.VERBOSE) { "Packet sent" }
             }
         }

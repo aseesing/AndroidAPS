@@ -20,10 +20,8 @@ class CgmReportedSessionTest {
         lengthMs: Long? = 252 * hour,
         graceMs: Long? = 12 * hour,
         confirmedStart: Long? = null,
-    ) = CgmSensorLifecycle(
+    ) = CgmReportedLifecycle(
         startedAtEpochMs = startedAt,
-        ageMs = 0L,
-        endOfLife = false,
         sessionLengthMs = lengthMs,
         gracePeriodMs = graceMs,
         confirmedStartEpochMs = confirmedStart,
@@ -47,7 +45,7 @@ class CgmReportedSessionTest {
     @Test
     fun withoutAReportedLengthThereIsNothing() {
         assertNull(CgmReportedSession.of(lifecycle(lengthMs = null, graceMs = null), sensorChangeMs = start))
-        assertNull(CgmReportedSession.of(null as CgmSensorLifecycle?, sensorChangeMs = start))
+        assertNull(CgmReportedSession.of(null as CgmReportedLifecycle?, sensorChangeMs = start))
         assertNull(CgmReportedSession.of(null as BgSource?, sensorChangeMs = start))
     }
 

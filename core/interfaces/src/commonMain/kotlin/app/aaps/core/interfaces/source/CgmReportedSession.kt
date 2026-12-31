@@ -33,13 +33,13 @@ class CgmReportedSession(val startMs: Long, val lifetimeHours: Int, val graceHou
 
         /**
          * The session that [source] reports for its sensor, or null when it reports none. Only a
-         * source that implements [CgmSensorStatusProvider] can report one.
+         * source that implements [CgmReportedLifecycleSource] can report one.
          *
          * @param source the active glucose source; null reports nothing.
          * @param sensorChangeMs the time of the newest sensor change therapy event, or null.
          */
         fun of(source: BgSource?, sensorChangeMs: Long?): CgmReportedSession? =
-            of((source as? CgmSensorStatusProvider)?.lifecycle?.value, sensorChangeMs)
+            of((source as? CgmReportedLifecycleSource)?.reportedLifecycle, sensorChangeMs)
 
         /**
          * The countdown for [lifecycle], or null when it cannot be trusted. Then the caller does
@@ -53,12 +53,12 @@ class CgmReportedSession(val startMs: Long, val lifetimeHours: Int, val graceHou
          * - the start is not confirmed and the sensor change is not at the same time, so it is not
          *   sure that the event and the length are about the same sensor.
          *
-         * The countdown starts at the confirmed start when there is one ([CgmSensorLifecycle.confirmedStartEpochMs]),
+         * The countdown starts at the confirmed start when there is one ([CgmReportedLifecycle.confirmedStartEpochMs]),
          * else at the sensor change, as without this.
          *
          * @param sensorChangeMs the time of the newest sensor change therapy event, or null.
          */
-        fun of(lifecycle: CgmSensorLifecycle?, sensorChangeMs: Long?): CgmReportedSession? {
+        fun of(lifecycle: CgmReportedLifecycle?, sensorChangeMs: Long?): CgmReportedSession? {
             lifecycle ?: return null
             val lengthMs = lifecycle.sessionLengthMs?.takeIf { it > 0L } ?: return null
             val graceMs = (lifecycle.gracePeriodMs ?: 0L).takeIf { it in 0L until lengthMs } ?: return null

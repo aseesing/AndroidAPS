@@ -8,6 +8,7 @@ import app.aaps.core.data.model.TB
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.pump.defs.PumpDescription
+import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.aps.AutosensDataStore
 import app.aaps.core.interfaces.aps.IobTotal
 import app.aaps.core.interfaces.aps.Loop
@@ -37,6 +38,7 @@ import app.aaps.core.interfaces.rx.events.EventCustomActionsChanged
 import app.aaps.core.interfaces.rx.events.EventInitializationChanged
 import app.aaps.core.interfaces.rx.events.EventNsClientStatusUpdated
 import app.aaps.core.interfaces.source.BgSource
+import app.aaps.core.interfaces.source.CgmSensorState
 import app.aaps.core.interfaces.stats.TddCalculator
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.DecimalFormatter
@@ -177,10 +179,13 @@ internal class OverviewViewModelFixture(private val screen: AapsScreenFixture) {
         whenever(activePlugin.activePumpInternal).thenReturn(pumpPlugin)
         whenever(activePlugin.activeBgSource).thenReturn(bgSource)
         whenever(bgSource.sensorBatteryLevel).thenReturn(-1)
+        whenever(bgSource.sensorState).thenReturn(CgmSensorState.NONE)
         whenever(activePump.pumpDescription).thenReturn(pumpDescription)
+        whenever(activePump.model()).thenReturn(PumpType.GENERIC_AAPS)
         whenever(activePump.batteryLevel).thenReturn(MutableStateFlow<Int?>(null))
         whenever(activePump.reservoirLevel).thenReturn(MutableStateFlow(PumpInsulin(0.0)))
         whenever(pumpPlugin.pumpDescription).thenReturn(pumpDescription)
+        whenever(pumpPlugin.model()).thenReturn(PumpType.GENERIC_AAPS)
         whenever(pumpPlugin.batteryLevel).thenReturn(MutableStateFlow<Int?>(null))
         whenever(rxBus.toFlow(EventInitializationChanged::class)).thenReturn(emptyFlow())
         whenever(rxBus.toFlow(EventConfigBuilderChange::class)).thenReturn(emptyFlow())
@@ -212,9 +217,8 @@ internal class OverviewViewModelFixture(private val screen: AapsScreenFixture) {
 
     val statusViewModel: StatusViewModel by lazy {
         StatusViewModel(
-            rh, activePlugin, profileFunction, screen.config, persistenceLayer, screen.dateUtil, rxBus,
-            screen.preferences, tddCalculator, decimalFormatter, processedDeviceStatusData,
-            StatusTimeLeft(rh, screen.dateUtil), aapsLogger
+            rh, activePlugin, profileFunction, screen.profileUtil, screen.config, persistenceLayer, screen.dateUtil, rxBus,
+            screen.preferences, tddCalculator, decimalFormatter, processedDeviceStatusData, StatusTimeLeft(rh, screen.dateUtil), batchExecutor, CoroutineScope(UnconfinedTestDispatcher())
         )
     }
 

@@ -66,7 +66,7 @@ data class WearUiState(
     val watchfaceName: String = "",
     val watchfaceImage: ImageBitmap? = null,
     /** The phone's choice of pushed face, as a `PushedWatchfaceId` value */
-    val selectedWatchface: String = PushedWatchfaceId.CWF,
+    val selectedWatchface: String = StringKey.WearPushedWatchface.defaultValue,
     val wffFaceName: String? = null, // PERSONAL PATCH: the name of the face from a face zip that the watch reported installed, or null
     val wffFaceOnWatch: String? = null, // PERSONAL PATCH: the face from a face zip while the watch shows it, see WffFaceOnWatch.kt
     /** Whether the connected watch reported Watch Face Push (Wear OS 6+); the face choice shows only then */

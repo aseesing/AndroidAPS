@@ -259,6 +259,17 @@ The Omnipod tests (2026-12-19, 77 classes) were converted by a script, which sto
 - To find names that Kotlin/Native refuses: `` grep -rnE 'fun `[^`]*[],()[][^`]*`' ``. The bracket list must
   start with `]`; written as `[,()\[\]]` it finds nothing.
 
+The Libre 2 tests (2026-12-26) added these:
+
+- **Big golden files on iOS.** An iOS test has no class path. Put the files in `src/commonTest/resources` and read them
+  through an `expect fun goldenText(file)`. The JVM side is one `jvmSharedTest` source set for `jvmTest` and
+  `androidHostTest`; both have the files on the class path. The iOS side reads a path from an environment variable: the
+  build file sets `SIMCTL_CHILD_<NAME>` on `KotlinNativeSimulatorTest`, and the test sees it as `<NAME>`.
+- Write the tests that pin the old behaviour with `kotlin.test` assertions, so that they can move as they are. In a plain
+  Android library `kotlin.test.Test` is unresolved: use the `@Test` of JUnit there, and change that import at the move.
+- An assertion inside a callback of the tested class can be swallowed by that class. The test then fails later, at another
+  check. After a conversion, look for array comparisons in the fakes too.
+
 ## The Metro construction trap
 
 This is the worst one, and it has happened four times. A class that nothing contributes is **never**
@@ -320,7 +331,8 @@ fails if the owner is not in the list. Then:
    `GeneratedStringOwners` from `StringOwnerModules.ALL`. Add one of the module's strings to
    `DesktopStringOwnersTest` and `IosStringOwnersTest`. A pump driver module, which the desktop
    shell does not link, gets `pumpDriver = true` in the list, or the desktop registry imports an
-   object it cannot see; then its string goes in the iOS test only.
+   object it cannot see; then its string goes in the iOS test only. The same counts for each other
+   module that only some flavours of `:app` link (the Libre 2 CGM driver).
 3. Swap `R.string.foo` for `XxxStrings.foo`. The substitution is name-preserving, so a wrong mapping
    cannot happen silently - it fails to compile.
 4. In Composables import `app.aaps.core.ui.compose.stringResource`. In androidMain it can sit next
@@ -332,6 +344,7 @@ Sweep **every** receiver spelling, not just the obvious one: `rh.gs(R.string.x)`
 `FooR.string.x`. Each of these has been missed once and found only by a failing test.
 
 After the swap, unwrap `TextRef.AndroidRes(XxxStrings.x)` - the argument is already a `TextRef`.
+A `<plurals>` has no `TextRef`: make it a normal string that reads well with each number ("%1$d lines").
 Two forms need a hand swap, because a name-for-name script does not see them: `TextRef.AndroidRes(when (x) { ... })`,
 where the string id comes out of a `when`, and `app.aaps.core.ui.R.string.x` written out in full (Omnipod 5,
 2026-12-18).
@@ -529,6 +542,21 @@ Threaded code, as in the Dana RS emulator (`:pump:dana:danars:emulator`):
 - `System.arraycopy` becomes `copyInto` (overlapping ranges in one array are allowed), `toByteArray(Charsets.UTF_8)`
   becomes `encodeToByteArray()`, and `"%02X".format(b)` a helper:
   `(b.toInt() and 0xFF).toString(16).uppercase().padStart(2, '0')`.
+
+The Dexcom G7 move (December 2026) needed these too:
+
+- A `const val` cannot multiply unsigned numbers on Native. Write the result, or make it a plain `val`.
+- `"%02x".format(b)` over a byte array is `toHexString()`.
+- An extension function on `NSData` cannot be named `bytes`: the member property of that name wins, and gives a pointer.
+- A script that removes unused imports keeps `android.provider.Settings` when the file uses `Icons.Filled.Settings`: the
+  last names are equal. Look for `import android\.` yourself after it.
+- Truth's `containsExactly` on a `Set` becomes `assertEquals(setOf(...), set)`: a list is never equal to a set.
+- What a new driver needs on iOS is there: `CameraCodeScanner` (a code read by the camera), `showShareSheet` and
+  `openAppSettings` in `:core:ui` iosMain, `IosBackgroundTime` and `IosLogFile` in `:core:interfaces` iosMain.
+- **Device state on iOS goes into a registered key**, never into `KeyValueStore` directly: `RawPreferenceStoreScanTest` in
+  `:app` fails, and an import could not tell the key from rubbish. An Android driver with a private preference file keeps
+  that file; on iOS its content is one JSON text in a composed key with `exportable = false`, registered by the iOS host
+  (`G7SensorPrefsAsJson`, `G7SensorStateKey`). Two objects can open the same file, so an edit takes one lock for all.
 
 A Room database moves in three parts, as `AppDatabase` in `:database:impl` and `DanaHistoryDatabase` in
 `:pump:dana:common`:
@@ -902,6 +930,12 @@ JUnit 5 runner. The repo has neither. Ask before you add one.
 fails the framework link until the module is listed. It names the module and what to do: add it to
 `migratedModules` in `ios/shell/build.gradle.kts`. Then update `ShellInfo.LINKED_MODULES`: nothing
 checks the count, so set it to the number of entries in `migratedModules`. Expect this on every flip.
+
+Each class of a listed module is exported to Swift by its plain name, so it can hide a type of Apple there.
+The `Context` of the G7 login broke all iOS apps this way (2026-12-25), while the Kotlin compile and the
+framework link passed. `ios-ci.yml` does not compile the Swift code. `ios-app.yml` does, but only for a push or a
+pull request that changes something in `ios/`. Adding a module does that (`migratedModules`). A new public class in a
+module that is already listed does not: start `ios-app.yml` by hand then, or have the Mac build the app once.
 
 ## Do not run a javax-stripping sweep over `:app`'s DI files
 

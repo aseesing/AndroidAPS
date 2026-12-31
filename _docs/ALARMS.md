@@ -158,6 +158,11 @@ Alerts keep their three severities: CRITICAL, WARNING, INFO. The list of cards h
   - Where Dismiss is for every phone, its button has the small phone badge that the settings have after a shared setting
     (the user's idea, 2026-12-17): on the alarm screen and on the card in the list. The buttons of an Android notification
     take text only, so they have no badge. `Alerts.dismissesEverywhere` has the rule, the same one that sends the Dismiss.
+  - **On the alarm screen the words say it too** (2026-12-31): "Dismiss on every phone", and "Silence this phone for" above
+    the lengths. In two nights the user tapped the length 1 h on a client and thought that the master would stop as well. Without
+    the other phones the button is only "Dismiss".
+  - The user entry and the log tell which answer it was: Dismiss is `ERROR_DIALOG_OK`, a silence and the pause are
+    `ERROR_DIALOG_MUTE`, and the note has the alarm and the text of the button. All three were `ERROR_DIALOG_OK`.
   - Dismiss is for the other phones only for a BG alarm, because only those ring on more than one phone. A pump's alert
     rings on the master, and a client has the announcement of it: two things, each answered on its own phone.
   - A protected kind (urgent low) keeps its quiet card after Dismiss, on every phone. It is quiet for 30 minutes at most.
@@ -391,6 +396,11 @@ Built 2026-11-24 (step 4), as in the table, with these differences:
   Nightscout, but no follower rings for it. An occurrence that a restart raises again is not written a second time,
   also when the setting changed in between (`AlertsImpl.announce`).
 - The alert's text where the old card had text that only repeated the title: none (pump unreachable).
+- **Pump unreachable on iOS is also booked in advance** (`PumpUnreachableBooking`, 2026-12-28), at the last contact with
+  the pump plus the threshold, and booked again at every contact. The check needs AAPS to run, and with Bluetooth off
+  and the phone locked nothing wakes it. The phone shows the booking by itself: one notification with one sound, also
+  when the user has closed AAPS. A contact ends it. Nothing is booked while the alarm is off, the pump is disconnected
+  by the user, there is no pod, or the pump is the virtual one. Android does not start it: its check runs on time.
 
 **Become BG alarms** (source `"bg"`): `BG_READINGS_MISSED` becomes the stale-data rule. Urgent low, the level rules,
 persistent high, the rate rules and predictive low are new.
@@ -412,7 +422,7 @@ BG alarms: `NS_ALARM`, `NS_URGENT_ALARM`. All three done 2026-11-23 (step 3).
 | Level | Ids |
 |---|---|
 | IMPORTANT | `INVALID_PROFILE_NOT_ACCEPTED` (from NORMAL: the user has to fix the profile), `INVALID_PHONE_NUMBER`, `DST_LOOP_DISABLED`, `DISK_FULL`, `INVALID_VERSION`, `VERSION_EXPIRE`, `INSULIN_MIGRATION_DEFAULT_USED`, `IMPORTED_INSULIN_ADDED`, `MASTER_PASSWORD_NOT_SET`, `AAPS_DIR_ACCESS_LOST`, `GOOGLE_DRIVE_ERROR`, `SECRETS_NOT_PROTECTED`, `BLUETOOTH_PERMISSION_MISSING`, `SCENE_PROFILE_NOT_RESTORED`, `SCENE_CHAIN_ERROR`, `AUTOMATION_MESSAGE`; and the dev-branch "closed loop disabled" of `SafetyPlugin`, which gets its own id instead of `TOAST_ALARM` |
-| NORMAL | `WRONG_DRIVER`, `MINIMAL_BASAL_VALUE_REPLACED`, `MAXIMUM_BASAL_VALUE_REPLACED`, `BASAL_PROFILE_NOT_ALIGNED_TO_HOURS`, `BASAL_VALUE_BELOW_MINIMUM`, `WRONG_PUMP_DATA`, `SMB_FALLBACK`, `DYN_ISF_FALLBACK`, `NSCLIENT_VERSION_DOES_NOT_MATCH`, `NSCLIENT_PAIRING_ORPHAN`, `OPEN_HUMANS_SIGNED_OUT`, `INVALID_MESSAGE_BODY`, `GARMIN_NOT_ON_CLIENT`, `IDENTIFICATION_NOT_SET`, `AAPS_DIR_NOT_SELECTED`, `NEW_VERSION_DETECTED`, `SNACKBAR_FALLBACK`, `DST_IN_24H` (from LOW) |
+| NORMAL | `WRONG_DRIVER`, `MINIMAL_BASAL_VALUE_REPLACED`, `MAXIMUM_BASAL_VALUE_REPLACED`, `BASAL_PROFILE_NOT_ALIGNED_TO_HOURS`, `BASAL_VALUE_BELOW_MINIMUM`, `WRONG_PUMP_DATA`, `SMB_FALLBACK`, `DYN_ISF_FALLBACK`, `NSCLIENT_VERSION_DOES_NOT_MATCH`, `NSCLIENT_NO_WRITE_PERMISSION`, `NSCLIENT_PAIRING_ORPHAN`, `OPEN_HUMANS_SIGNED_OUT`, `INVALID_MESSAGE_BODY`, `GARMIN_NOT_ON_CLIENT`, `IDENTIFICATION_NOT_SET`, `AAPS_DIR_NOT_SELECTED`, `NEW_VERSION_DETECTED`, `SNACKBAR_FALLBACK`, `DST_IN_24H` (from LOW) |
 | INFO | `PROFILE_SET_OK`, `SENSOR_CHANGE_DETECTED` (from NORMAL), `SETTINGS_EXPORT_RESULT`, `SCENE_CHAINED`, `EVERSENSE_FIRMWARE` |
 
 `ALERT` stays: it is the card of every alert (renamed with the core).
@@ -424,7 +434,8 @@ client v1 removed, the scenes' banner, the insulin concentration work, Carelevo 
 only the Android number of its card while the app runs: nothing stores it, and the card registry lives in memory. A
 deleted entry renumbers the ids after it, and the only effect is once, after the update, on a card left in the tray
 from before: a new card with the same number replaces it, or swiping the old one away removes the new card. Nothing
-rings because of it (decided 2026-11-21: acceptable).
+rings because of it (decided 2026-11-21: acceptable). `NSCLIENT_NO_WRITE_PERMISSION` is back since 2026-12-29 with a user
+of its own: `ClientTokenNotice`, when the Nightscout token of a client does not work.
 
 **Found on the way:**
 
@@ -513,8 +524,11 @@ rings because of it (decided 2026-11-21: acceptable).
     It rings when the prediction goes below the threshold within the rule's time ahead, and not when BG is already
     below it (the level rules' job). The curve: with carbs on board the carbs curve, else the unannounced meal curve,
     else the insulin curve; never the zero-temp curve. A prediction older than 15 minutes is not used. It is evaluated
-    at every reading and every new prediction. (Planned first as an alert booked at the predicted time; not done: a
-    new prediction comes every 5 minutes, and when none comes the stale data alarm rings.)
+    at every reading and every new prediction. A prediction made more than 4 minutes before the newest reading is not
+    used either: it is the one of the reading before. The loop runs once per 5 minutes, also with a 1-minute sensor, a
+    few seconds after the reading is stored, and until then predicted low stays as it was (2026-12-22, found on a phone:
+    the prediction of BG 50 rang a predicted low for the next reading, 110). (Planned first as an alert booked at the
+    predicted time; not done: a new prediction comes every 5 minutes, and when none comes the stale data alarm rings.)
   - All three are rule types in the same list as the level rules (`BgRuleType`), each its own alert kind, so each
     phone chooses Ring, Silent or Off for it. Since 2026-12-17 they are parts of the one BG alarm, not alerts of their
     own.
@@ -549,7 +563,11 @@ rings because of it (decided 2026-11-21: acceptable).
   severity would ring, for 5 seconds, and nothing while an alarm is sounding (the player plays one sound at a time).
   Changed 2026-11-26: the user asked for the test, so it sounds also in Do Not Disturb with the override off (it was
   quiet then, with no word why), and on a row set to Vibrate it vibrates. Test buttons: per kind in Alert kinds (as
-  an alarm), and in the rule dialog (at the severity picked there). The sound names moved from `:implementation` to `:core:interfaces`
+  an alarm), and in the rule dialog (at the severity picked there). Changed 2026-12-22: the test of an alarm (CRITICAL)
+  also shows as an alarm, with its notification on the phone and the alarm on the watch (`Alerts.TEST_KEY`). Before,
+  only its sound played, so Low, Urgent low and Missed readings showed nothing, while a WARNING test showed its
+  notification. Silence or a swipe on the watch ends the test. A new test ends the one before. The watch gets no stop
+  when a real alarm started during the test. The sound names moved from `:implementation` to `:core:interfaces`
   (`AlarmSound.title`). 2e-2: on Android any sound of the phone (the system ringtone picker, "Sound of the phone…";
   `AlertSound.Ringtone` with its uri and name). The alarm player plays it and falls back to the alert's own sound
   when it cannot be opened or fails while playing (deleted, or a file in the phone's storage the app may not read):
@@ -588,6 +606,17 @@ rings because of it (decided 2026-11-21: acceptable).
   - The message has the stage of the alarm that was dismissed in place of its time (decision 22). It holds on a phone
     where the alarm is not worse, and had begun by then: up to 6 minutes later, because the phones may raise it one
     reading apart. A phone with a worse alarm rings on: the user has not seen that one.
+  - **Two alarms that only look worse** (2026-12-31). The master rang on after a Dismiss on a client in both cases, and the
+    client did not show it:
+    - Falling fast dismissed, and the other phone has a predicted low. A client gets the prediction after the master, so the
+      user could not see it. The Dismiss of the fall is for both (`AlertStage.answerOn`). The price: a predicted low that
+      nobody has seen is quiet for up to 30 minutes. Not when it is an Alarm and the fall was a Warning.
+    - Rising fast dismissed, and High makes no sound on this phone (Silent, Off or paused), so it is not in its stage. The Dismiss
+      takes the high that is there with it (`Alert.sharedStage`). This phone still compares its own stage, or the silent high
+      would make it ring.
+    - A low that is there, an urgent low, and a rule further past the range still ring. So does a low that makes no sound
+      on the phone of the Dismiss.
+    - The first is a rule of the phone that gets the Dismiss, the second of the phone that sends it: both need this version.
   - Each phone uses a Dismiss once. The master sends its list again with every status document, and an old Dismiss must
     not quiet an alarm that got worse and rang since.
   - **Without network** (2026-12-17; on two phones a Dismiss given offline was lost, and the other one rang on). A client

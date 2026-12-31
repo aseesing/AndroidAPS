@@ -1,13 +1,15 @@
 package app.aaps.pump.omnipod.omnipod5.ui.wizard.compose
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.isFault
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardStep
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardViewModel
 
 import androidx.compose.runtime.Stable
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -20,6 +22,7 @@ import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.siteRotation.BodyType
 import app.aaps.pump.omnipod.omnipod5.O5PumpPlugin
+import app.aaps.pump.omnipod.omnipod5.Omnipod5LogSource
 import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
@@ -37,7 +40,8 @@ import dev.zacsweers.metro.Inject
  * took.
  */
 @Stable
-class O5OmnipodWizardViewModel @Inject constructor(
+@Inject
+class O5OmnipodWizardViewModel(
     private val o5PumpPlugin: O5PumpPlugin,
     private val podStateManager: O5PodStateManager,
     private val preferences: Preferences,
@@ -61,7 +65,7 @@ class O5OmnipodWizardViewModel @Inject constructor(
     rxBus
 ) {
 
-    public override val pumpSource: Sources = Sources.Omnipod5
+    public override val pumpSource: LogSource = Omnipod5LogSource
 
     init {
         initializeWizard()
@@ -94,7 +98,8 @@ class O5OmnipodWizardViewModel @Inject constructor(
         o5PumpPlugin.removeDiscardedPod()
     }
 
-    override fun isPodInAlarm(): Boolean = podStateManager.alarmType != null
+    // The pod does not send its fault code by itself, so it can report ALARM before the code is read.
+    override fun isPodInAlarm(): Boolean = podStateManager.alarmType.isFault() || podStateManager.podStatus == PodStatus.ALARM
 
     override fun isPodActivationTimeExceeded(): Boolean = podStateManager.isPodActivationTimeExceeded
 

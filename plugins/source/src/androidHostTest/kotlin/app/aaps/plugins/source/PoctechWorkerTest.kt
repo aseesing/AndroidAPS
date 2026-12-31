@@ -7,9 +7,9 @@ import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.keys.BooleanKey
+import app.aaps.core.utils.receivers.DataInbox
 import app.aaps.shared.tests.TestBaseWithProfile
 import kotlinx.coroutines.test.runTest
 import org.json.JSONArray
@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
@@ -30,10 +31,11 @@ class PoctechWorkerTest : TestBaseWithProfile() {
     @Mock lateinit var poctechPlugin: PoctechPlugin
     @Mock lateinit var persistenceLayer: PersistenceLayer
     @Mock lateinit var workerParameters: WorkerParameters
+    @Mock lateinit var dataInbox: DataInbox
 
     @BeforeEach
     fun setupMock() {
-        worker = PoctechPlugin.PoctechWorker(context, workerParameters, aapsLogger, fabricPrivacy, poctechPlugin, persistenceLayer)
+        worker = PoctechPlugin.PoctechWorker(context, workerParameters, aapsLogger, fabricPrivacy, poctechPlugin, persistenceLayer, dataInbox)
     }
 
     @Test
@@ -55,21 +57,20 @@ class PoctechWorkerTest : TestBaseWithProfile() {
             whenever(poctechPlugin.isEnabled()).thenReturn(true)
             whenever(preferences.get(BooleanKey.BgSourceCreateSensorChange)).thenReturn(true)
             whenever(persistenceLayer.insertCgmSourceData(anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(PersistenceLayer.TransactionResult())
-            whenever(workerParameters.inputData).thenReturn(
-                workDataOf(
-                    "collection" to "entries",
-                    "data" to JSONArray()
-                        .put(
-                            JSONObject()
-                                .put("date", timestamp)
-                                .put("units", "mmol/L")
-                                .put("current", 10.0)
-                                .put("raw", 10.0)
-                                .put("direction", "FortyFiveDown")
-                        )
-                        .toString()
-                )
+            val bundles = received(
+                "collection" to "entries",
+                "data" to JSONArray()
+                    .put(
+                        JSONObject()
+                            .put("date", timestamp)
+                            .put("units", "mmol/L")
+                            .put("current", 10.0)
+                            .put("raw", 10.0)
+                            .put("direction", "FortyFiveDown")
+                    )
+                    .toString()
             )
+            whenever(dataInbox.drain(eq(PoctechInbox))).thenReturn(bundles)
 
             val result = worker.doWork()
 
@@ -82,7 +83,7 @@ class PoctechWorkerTest : TestBaseWithProfile() {
                 trendArrow = TrendArrow.FORTY_FIVE_DOWN,
                 sourceSensor = SourceSensor.POCTECH_NATIVE
             )
-            verify(persistenceLayer).insertCgmSourceData(Sources.PocTech, listOf(expectedGv), emptyList(), null)
+            verify(persistenceLayer).insertCgmSourceData(PocTechLogSource, listOf(expectedGv), emptyList(), null)
         }
     }
 
@@ -93,21 +94,20 @@ class PoctechWorkerTest : TestBaseWithProfile() {
             whenever(poctechPlugin.isEnabled()).thenReturn(true)
             whenever(preferences.get(BooleanKey.BgSourceCreateSensorChange)).thenReturn(true)
             whenever(persistenceLayer.insertCgmSourceData(anyOrNull(), anyOrNull(), anyOrNull(), anyOrNull())).thenReturn(PersistenceLayer.TransactionResult())
-            whenever(workerParameters.inputData).thenReturn(
-                workDataOf(
-                    "collection" to "entries",
-                    "data" to JSONArray()
-                        .put(
-                            JSONObject()
-                                .put("date", timestamp)
-                                .put("units", "mgdl")
-                                .put("current", 180.0)
-                                .put("raw", 180.0)
-                                .put("direction", "FortyFiveDown")
-                        )
-                        .toString()
-                )
+            val bundles = received(
+                "collection" to "entries",
+                "data" to JSONArray()
+                    .put(
+                        JSONObject()
+                            .put("date", timestamp)
+                            .put("units", "mgdl")
+                            .put("current", 180.0)
+                            .put("raw", 180.0)
+                            .put("direction", "FortyFiveDown")
+                    )
+                    .toString()
             )
+            whenever(dataInbox.drain(eq(PoctechInbox))).thenReturn(bundles)
 
             val result = worker.doWork()
 
@@ -120,7 +120,7 @@ class PoctechWorkerTest : TestBaseWithProfile() {
                 trendArrow = TrendArrow.FORTY_FIVE_DOWN,
                 sourceSensor = SourceSensor.POCTECH_NATIVE
             )
-            verify(persistenceLayer).insertCgmSourceData(Sources.PocTech, listOf(expectedGv), emptyList(), null)
+            verify(persistenceLayer).insertCgmSourceData(PocTechLogSource, listOf(expectedGv), emptyList(), null)
         }
     }
 
@@ -128,9 +128,8 @@ class PoctechWorkerTest : TestBaseWithProfile() {
     fun `When collection is missing then return failure`() {
         runTest {
             whenever(poctechPlugin.isEnabled()).thenReturn(true)
-            whenever(workerParameters.inputData).thenReturn(
-                workDataOf("wrong" to "data")
-            )
+            val bundles = received("wrong" to "data")
+            whenever(dataInbox.drain(eq(PoctechInbox))).thenReturn(bundles)
 
             val result = worker.doWork()
 

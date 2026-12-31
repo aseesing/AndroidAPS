@@ -3,13 +3,13 @@ package app.aaps.pump.carelevo.presentation.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.concurrent.sleepBlocking
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.pump.carelevo.CarelevoPumpModel
 import app.aaps.pump.carelevo.command.CmdDiscard
 import app.aaps.pump.carelevo.command.CmdNeedleCheck
 import app.aaps.pump.carelevo.command.CmdSetBasal
@@ -43,7 +43,8 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
-class CarelevoPatchNeedleInsertionViewModel @Inject constructor(
+@Inject
+class CarelevoPatchNeedleInsertionViewModel(
     private val aapsLogger: AAPSLogger,
     private val pumpSync: PumpSync,
     private val persistenceLayer: PersistenceLayer,
@@ -216,7 +217,7 @@ class CarelevoPatchNeedleInsertionViewModel @Inject constructor(
             var inserted = pumpSync.insertTherapyEventIfNewWithTimestamp(
                 timestamp = Clock.System.now().toEpochMilliseconds(),
                 type = type,
-                pumpType = PumpType.CAREMEDI_CARELEVO,
+                pumpType = CarelevoPumpModel,
                 pumpSerial = serial
             )
             aapsLogger.debug(LTag.PUMPCOMM, "$type insert result=$inserted serial=$serial")
@@ -225,7 +226,7 @@ class CarelevoPatchNeedleInsertionViewModel @Inject constructor(
                 inserted = pumpSync.insertTherapyEventIfNewWithTimestamp(
                     timestamp = Clock.System.now().toEpochMilliseconds(),
                     type = type,
-                    pumpType = PumpType.CAREMEDI_CARELEVO,
+                    pumpType = CarelevoPumpModel,
                     pumpSerial = serial
                 )
                 aapsLogger.debug(LTag.PUMPCOMM, "$type recovery insert result=$inserted serial=$serial")
@@ -242,7 +243,7 @@ class CarelevoPatchNeedleInsertionViewModel @Inject constructor(
             var inserted = pumpSync.insertTherapyEventIfNewWithTimestamp(
                 timestamp = timestamp,
                 type = TE.Type.CANNULA_CHANGE,
-                pumpType = PumpType.CAREMEDI_CARELEVO,
+                pumpType = CarelevoPumpModel,
                 pumpSerial = serial
             )
             aapsLogger.debug(LTag.PUMPCOMM, "CANNULA_CHANGE insert result=$inserted serial=$serial")
@@ -251,7 +252,7 @@ class CarelevoPatchNeedleInsertionViewModel @Inject constructor(
                 inserted = pumpSync.insertTherapyEventIfNewWithTimestamp(
                     timestamp = timestamp,
                     type = TE.Type.CANNULA_CHANGE,
-                    pumpType = PumpType.CAREMEDI_CARELEVO,
+                    pumpType = CarelevoPumpModel,
                     pumpSerial = serial
                 )
                 aapsLogger.debug(LTag.PUMPCOMM, "CANNULA_CHANGE recovery insert result=$inserted serial=$serial")

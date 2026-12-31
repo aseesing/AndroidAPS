@@ -2,7 +2,6 @@ package app.aaps.pump.omnipod.dash.ui.wizard.compose
 
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -19,14 +18,19 @@ import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
 import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
 import app.aaps.pump.omnipod.common.queue.command.CommandInitializePod
 import app.aaps.pump.omnipod.common.queue.command.CommandInsertCannula
 import app.aaps.pump.omnipod.common.ui.wizard.compose.ActionState
 import app.aaps.pump.omnipod.common.ui.wizard.compose.ActivationType
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodWizardStep
+import app.aaps.pump.omnipod.dash.OmnipodDashLogSource
 import app.aaps.pump.omnipod.dash.OmnipodDashPumpPlugin
 import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +46,7 @@ import org.mockito.MockitoAnnotations
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.doSuspendableAnswer
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.timeout
@@ -61,6 +66,7 @@ import org.mockito.kotlin.whenever
 internal class DashOmnipodWizardViewModelTest {
 
     @Mock private lateinit var omnipodDashPumpPlugin: OmnipodDashPumpPlugin
+    @Mock private lateinit var podStateManager: OmnipodDashPodStateManager
     @Mock private lateinit var preferences: Preferences
     @Mock private lateinit var rh: ResourceHelper
     @Mock private lateinit var commandQueue: CommandQueue
@@ -81,7 +87,7 @@ internal class DashOmnipodWizardViewModelTest {
         MockitoAnnotations.openMocks(this)
         Dispatchers.setMain(mainDispatcher)
         sut = DashOmnipodWizardViewModel(
-            omnipodDashPumpPlugin, preferences, rh, commandQueue,
+            omnipodDashPumpPlugin, podStateManager, preferences, rh, commandQueue,
             fabricPrivacy, insulinManager, profileFunction,
             profileRepository, persistenceLayer, pumpEnactResultProvider, logger, rxBus
         )
@@ -126,14 +132,14 @@ internal class DashOmnipodWizardViewModelTest {
         runInit(listOf(ICfg("Fiasp", peak = 55, dia = 7.0, concentration = 1.0), chosen))
         whenever(rh.gs(any<TextRef>())).thenReturn("The insulin was not switched.")
         // A mocked suspend Boolean answers null, so the refusal is stubbed.
-        whenever(profileFunction.createProfileSwitchWithNewInsulin(chosen, Sources.OmnipodDash)).thenReturn(false)
+        whenever(profileFunction.createProfileSwitchWithNewInsulin(chosen, OmnipodDashLogSource)).thenReturn(false)
         sut.selectInsulin(chosen)
 
         sut.executeInsulinProfileSwitch()
         mainDispatcher.scheduler.advanceUntilIdle()
 
         assertThat(dialogMessage()).isEqualTo("The insulin was not switched.")
-        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(chosen, Sources.OmnipodDash) }
+        verifyBlocking(profileFunction) { createProfileSwitchWithNewInsulin(chosen, OmnipodDashLogSource) }
     }
 
     @AfterEach
@@ -154,11 +160,51 @@ internal class DashOmnipodWizardViewModelTest {
         assertThat(sut.siteArrow.value).isEqualTo(TE.Arrow.NONE)
     }
 
+    // These two decide if the error of an activation step offers "Deactivate Pod". Both were always false for Dash, so a
+    // pod that failed with LUMP_OF_COAL offered only Retry, which cannot work.
+
     @Test
-    fun podStateQueries_haveDashDefaults() {
+    fun `a healthy pod during the activation is not in alarm and not past its activation time`() {
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.CLUTCH_DRIVE_ENGAGED)
+
         assertThat(sut.isPodInAlarm()).isFalse()
         assertThat(sut.isPodActivationTimeExceeded()).isFalse()
         assertThat(sut.isPodDeactivatable()).isTrue()
+    }
+
+    @Test
+    fun `a pod with no status yet is not in alarm and not past its activation time`() {
+        assertThat(sut.isPodInAlarm()).isFalse()
+        assertThat(sut.isPodActivationTimeExceeded()).isFalse()
+    }
+
+    @Test
+    fun `a pod that reports LUMP_OF_COAL is past its activation time`() {
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.LUMP_OF_COAL)
+
+        assertThat(sut.isPodActivationTimeExceeded()).isTrue()
+    }
+
+    @Test
+    fun `a pod with an alarm is in alarm`() {
+        whenever(podStateManager.alarmType).thenReturn(AlarmType.ALARM_OCCLUDED)
+
+        assertThat(sut.isPodInAlarm()).isTrue()
+    }
+
+    @Test
+    fun `a pod that reports ALARM before its fault code is read is in alarm`() {
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.ALARM)
+
+        assertThat(sut.isPodInAlarm()).isTrue()
+    }
+
+    @Test
+    fun `the fault code NONE is not an alarm`() {
+        whenever(podStateManager.alarmType).thenReturn(AlarmType.NONE)
+        whenever(podStateManager.podStatus).thenReturn(PodStatus.CLUTCH_DRIVE_ENGAGED)
+
+        assertThat(sut.isPodInAlarm()).isFalse()
     }
 
     @Test
@@ -248,10 +294,46 @@ internal class DashOmnipodWizardViewModelTest {
         verifyBlocking(commandQueue, timeout(2_000)) { customCommand(argThat { this is CommandInsertCannula }) }
     }
 
+    // "Deactivate Pod" on the error of an activation step goes on to the deactivation in the same wizard. Before, it closed
+    // the wizard, and the user saw "Activate Pod" and "Deactivate Pod" side by side.
+    @Test
+    fun `the deactivation after a failed activation step starts clean`() {
+        runStep(OmnipodWizardStep.INITIALIZE_POD) // the unstubbed queue gives no result, so the step fails
+        val deadline = System.currentTimeMillis() + 2_000
+        while (sut.actionState.value !is ActionState.Error && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertThat(sut.actionState.value).isInstanceOf(ActionState.Error::class.java)
+
+        sut.initializeDeactivation()
+
+        assertThat(sut.currentStep.value).isEqualTo(OmnipodWizardStep.START_POD_DEACTIVATION)
+        assertThat(sut.actionState.value).isEqualTo(ActionState.Idle)
+    }
+
     @Test
     fun `deactivating the pod is a command of the queue`() {
         runStep(OmnipodWizardStep.DEACTIVATE_POD)
 
         verifyBlocking(commandQueue, timeout(2_000)) { customCommand(argThat { this is CommandDeactivatePod }) }
+    }
+
+    // The deactivation step counts the seconds from this time, so the user sees that AAPS still tries to reach the pod.
+    @Test
+    fun `the deactivation keeps its start time while it runs and drops it at the end`() = runBlocking<Unit> {
+        val answer = CompletableDeferred<PumpEnactResult>()
+        whenever(commandQueue.customCommand(any())).doSuspendableAnswer { answer.await() }
+        val failed = mock<PumpEnactResult>()
+        whenever(failed.success).thenReturn(false)
+        whenever(failed.comment).thenReturn("No answer from the pod")
+        assertThat(sut.actionStartedAt.value).isNull()
+        val before = System.currentTimeMillis()
+
+        runStep(OmnipodWizardStep.DEACTIVATE_POD)
+
+        assertThat(sut.actionStartedAt.value).isAtLeast(before)
+        answer.complete(failed)
+        val deadline = System.currentTimeMillis() + 2_000
+        while (sut.actionStartedAt.value != null && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        assertThat(sut.actionStartedAt.value).isNull()
+        assertThat(sut.actionState.value).isEqualTo(ActionState.Error("No answer from the pod"))
     }
 }

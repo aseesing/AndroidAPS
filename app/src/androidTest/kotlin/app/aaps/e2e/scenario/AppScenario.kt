@@ -11,7 +11,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
 import app.aaps.core.interfaces.alerts.AlertKind
-import app.aaps.core.interfaces.configuration.ExternalOptions
+import app.aaps.core.interfaces.configuration.ExternalOption
 import app.aaps.di.BaseTestApp
 import app.aaps.di.EmulatedOptions
 import app.aaps.di.testGraphs
@@ -34,7 +34,7 @@ abstract class AppScenario {
      * Empty settings and the emulator selected, before anything reads the app graph.
      * @param restartable the database is a file, so run 2 of an app restart finds it
      */
-    protected fun startFresh(option: ExternalOptions, restartable: Boolean) {
+    protected fun startFresh(option: ExternalOption, restartable: Boolean) {
         clearAppSettings(instrumentation.targetContext)
         if (restartable) app.useDatabaseFile(fresh = true)
         EmulatedOptions.enabled = setOf(option)
@@ -43,7 +43,7 @@ abstract class AppScenario {
     }
 
     /** Run 2 of an app restart: the database and the settings are those of run 1. */
-    protected fun startAgain(option: ExternalOptions) {
+    protected fun startAgain(option: ExternalOption) {
         app.useDatabaseFile(fresh = false)
         EmulatedOptions.enabled = setOf(option)
         grantPermissions()
@@ -59,7 +59,7 @@ abstract class AppScenario {
     }
 
     protected fun cancelWorkers() {
-        runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
+        val _ = runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
     }
 
     protected fun cleanUp() {
@@ -87,9 +87,9 @@ abstract class AppScenario {
     private fun grantPermissions() {
         val automation = instrumentation.uiAutomation
         val pkg = instrumentation.targetContext.packageName
-        runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.BLUETOOTH_CONNECT) }
-        runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.BLUETOOTH_SCAN) }
-        runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.POST_NOTIFICATIONS) }
+        val _ = runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.BLUETOOTH_CONNECT) }
+        val _ = runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.BLUETOOTH_SCAN) }
+        val _ = runCatching { automation.grantRuntimePermission(pkg, Manifest.permission.POST_NOTIFICATIONS) }
     }
 
     protected fun activeAlerts(): List<AlertKind> = testGraphs.alerts.active.value.map { it.kind }

@@ -13,7 +13,6 @@ import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.aaps.core.data.format.NumberFormat
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.insulin.ConcentrationHelper
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -36,10 +35,14 @@ import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.isFault
 import app.aaps.pump.omnipod.common.ui.OmnipodTimeAgo
 import app.aaps.pump.omnipod.common.ui.compose.podExpiryRows
+import app.aaps.pump.omnipod.common.ui.podFaultTextOrNull
 import app.aaps.pump.omnipod.common.util.timeZoneShortName
 import app.aaps.pump.omnipod.omnipod5.O5PumpPlugin
+import app.aaps.pump.omnipod.omnipod5.Omnipod5PumpModel
 import app.aaps.pump.omnipod.omnipod5.Omnipod5Strings
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.expiry
@@ -79,7 +82,8 @@ import kotlin.time.Duration.Companion.minutes
  * rather than adding matching complexity to the state manager.
  */
 @Stable
-class O5OverviewViewModel @Inject constructor(
+@Inject
+class O5OverviewViewModel(
     private val rh: TextResolver,
     private val o5PumpPlugin: O5PumpPlugin,
     private val podStateManager: O5PodStateManager,
@@ -217,7 +221,7 @@ class O5OverviewViewModel @Inject constructor(
 
             val basalText = if (podStateManager.basalProgram != null && !podStateManager.deliverySuspended) {
                 ch.basalRateString(
-                    rate = PumpRate(PumpType.OMNIPOD_5.determineCorrectBasalSize(podStateManager.basalProgram!!.rateAt(nowMillis(), podStateManager.timeZoneOffset))),
+                    rate = PumpRate(Omnipod5PumpModel.determineCorrectBasalSize(podStateManager.basalProgram!!.rateAt(nowMillis(), podStateManager.timeZoneOffset))),
                     isAbsolute = true
                 )
             } else PLACEHOLDER
@@ -240,8 +244,10 @@ class O5OverviewViewModel @Inject constructor(
             add(PumpInfoRow(label = rh.gs(OmnipodCommonStrings.omnipod_common_overview_pod_active_alerts), value = alertsText))
 
             val errors = buildList {
-                podStateManager.alarmType?.let { alarm ->
-                    add(rh.gs(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description, alarm.code, alarm.toString()))
+                // Why the pod stopped for good: its fault, an activation that took too long, or an alarm with no code yet.
+                // The fault code NONE is no fault.
+                podFaultTextOrNull(rh, podStateManager.alarmType, podStateManager.podStatus)?.let { add(it) }
+                if (podStateManager.alarmType.isFault()) {
                     faultTimeText()?.let { add(rh.gs(OmnipodCommonStrings.omnipod_common_two_strings_concatenated_by_colon, rh.gs(Omnipod5Strings.omnipod_5_pod_fault_time_label), it)) }
                 }
             }
@@ -296,18 +302,22 @@ class O5OverviewViewModel @Inject constructor(
     private fun buildManagementActions(): List<ScreenAction> {
         isQueueEmpty()
         val activated = podStateManager.activationProgress == ActivationProgress.COMPLETED
+        // A pod in alarm, or a pod that reports LUMP_OF_COAL, cannot finish its activation. Activate only fails again, so
+        // "Deactivate Pod" takes its place, also before the activation is complete.
+        val activationCannotFinish = !activated && (podStateManager.alarmType.isFault() || podStateManager.podStatus == PodStatus.ALARM ||
+            podStateManager.isPodActivationTimeExceeded)
 
         return listOf(
             ScreenAction(
                 label = rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_activate_pod),
                 icon = Icons.Filled.PlayArrow,
-                visible = !activated,
+                visible = !activated && !activationCannotFinish,
                 onClick = { onActivatePodClicked() }
             ),
             ScreenAction(
                 label = rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_deactivate_pod),
                 icon = Icons.Filled.Pause,
-                visible = activated,
+                visible = activated || activationCannotFinish,
                 enabled = podStateManager.bluetoothAddress != null || podStateManager.ltk != null,
                 onClick = { _events.tryEmit(OmnipodOverviewEvent.StartDeactivation) }
             ),
@@ -393,13 +403,13 @@ class O5OverviewViewModel @Inject constructor(
         val pending = podStateManager.pendingDoseCommand
         if (pending != null && pending.type == O5PodStateManager.PendingDoseType.BOLUS) {
             val requested = pending.requestedUnits ?: return null to StatusLevel.NORMAL
-            var text = ch.insulinAmountAgoString(PumpInsulin(PumpType.OMNIPOD_5.determineCorrectBolusSize(requested)), pending.startedAt)
+            var text = ch.insulinAmountAgoString(PumpInsulin(Omnipod5PumpModel.determineCorrectBolusSize(requested)), pending.startedAt)
             text += " (${rh.gs(OmnipodCommonStrings.omnipod_common_uncertain)})"
             return text to StatusLevel.CRITICAL
         }
         val startTime = podStateManager.lastBolusStartTime ?: return null to StatusLevel.NORMAL
         val bolusSize = podStateManager.lastBolusDeliveredUnits ?: podStateManager.lastBolusRequestedUnits ?: return null to StatusLevel.NORMAL
-        val text = ch.insulinAmountAgoString(PumpInsulin(PumpType.OMNIPOD_5.determineCorrectBolusSize(bolusSize)), startTime)
+        val text = ch.insulinAmountAgoString(PumpInsulin(Omnipod5PumpModel.determineCorrectBolusSize(bolusSize)), startTime)
         val level = if (podStateManager.lastBolusDeliveredUnits == null) StatusLevel.WARNING else StatusLevel.NORMAL
         return text to level
     }

@@ -1,7 +1,5 @@
 package app.aaps.pump.equil
 
-import app.aaps.core.data.pump.defs.ManufacturerType
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.interfaces.protection.ProtectionCheck
 import app.aaps.core.interfaces.pump.PumpProfile
 import app.aaps.core.interfaces.pump.PumpSync
@@ -13,6 +11,7 @@ import app.aaps.pump.equil.data.RunMode
 import app.aaps.pump.equil.driver.definition.ActivationProgress
 import app.aaps.pump.equil.driver.definition.BasalSchedule
 import app.aaps.pump.equil.driver.definition.BasalScheduleEntry
+import app.aaps.pump.equil.keys.EquilIntPreferenceKey
 import app.aaps.pump.equil.manager.EquilManager
 import app.aaps.pump.equil.manager.command.CmdBasalGet
 import app.aaps.pump.equil.manager.command.CmdTimeSet
@@ -26,7 +25,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -37,6 +37,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.Mock
+import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doAnswer
@@ -57,6 +58,7 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
     @Mock lateinit var equilAlerts: EquilAlerts
 
     private lateinit var equilPumpPlugin: EquilPumpPlugin
+    private val reservoir = MutableStateFlow<Double?>(null)
 
     @BeforeEach
     fun prepareMocks() {
@@ -65,13 +67,45 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
         whenever(equilManager.lastConnectionFlow).thenReturn(MutableStateFlow(0L))
         whenever(equilManager.lastBolusTimeFlow).thenReturn(MutableStateFlow(null))
         whenever(equilManager.lastBolusAmountFlow).thenReturn(MutableStateFlow(null))
-        whenever(equilManager.reservoirFlow).thenReturn(MutableStateFlow(0.0))
+        whenever(equilManager.reservoirFlow).thenReturn(reservoir)
         whenever(equilManager.batteryFlow).thenReturn(MutableStateFlow(null))
         equilPumpPlugin =
             EquilPumpPlugin(
                 aapsLogger, rh, preferences, commandQueue, rxBus,
                 pumpSync, equilManager, pumpEnactResultProvider, constraintsChecker, ch, notificationManager, protectionCheck, bleReadyCheck, equilAlerts
             )
+    }
+
+    // --- reservoir level (#5768) ---
+
+    @Test
+    fun `a level that is not known is not an empty reservoir`() {
+        assertNull(equilPumpPlugin.reservoirLevel.value)
+
+        reservoir.value = 0.0
+        assertEquals(0.0, equilPumpPlugin.reservoirLevel.value?.cU)
+    }
+
+    // --- bolus speed (#5869) ---
+
+    /** 6 and 12 U/min were offered before. The setting must show the speed the driver uses, not a number it has no name for. */
+    @Test
+    fun `a stored speed that is no longer offered becomes the fastest that is`() {
+        for (stored in listOf(5, 10)) {
+            Mockito.clearInvocations(preferences)
+            whenever(preferences.get(EquilIntPreferenceKey.EquilBolusSpeed)).thenReturn(stored)
+            equilPumpPlugin.limitStoredBolusSpeed()
+            verify(preferences).put(EquilIntPreferenceKey.EquilBolusSpeed, 20)
+        }
+    }
+
+    @Test
+    fun `a stored speed that is offered stays`() {
+        for (stored in EquilIntPreferenceKey.EquilBolusSpeed.entries.keys) {
+            whenever(preferences.get(EquilIntPreferenceKey.EquilBolusSpeed)).thenReturn(stored)
+            equilPumpPlugin.limitStoredBolusSpeed()
+        }
+        verify(preferences, never()).put(any<EquilIntPreferenceKey>(), any())
     }
 
     // --- low reservoir and low battery: the levels the pump sent go to EquilAlerts (#3837) ---
@@ -169,13 +203,8 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `manufacturer should return Equil`() {
-        assertEquals(ManufacturerType.Equil, equilPumpPlugin.manufacturer())
-    }
-
-    @Test
-    fun `model should return EQUIL pump type`() {
-        assertEquals(PumpType.EQUIL, equilPumpPlugin.model())
+    fun `the model is the Equil`() {
+        assertEquals(EquilPumpModel, equilPumpPlugin.model())
     }
 
     @Test
@@ -289,8 +318,8 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
     }
 
     @Test
-    fun `pumpDescription should have correct pump type`() {
-        assertEquals(PumpType.EQUIL, equilPumpPlugin.pumpDescription.pumpType)
+    fun `the description has the limits of the Equil`() {
+        assertEquals(EquilPumpModel, equilPumpPlugin.pumpDescription.pumpType)
     }
 
     // --- the basal the pump really runs (#2454) ---
@@ -439,10 +468,10 @@ class EquilPumpPluginTest : TestBaseWithProfile() {
 
     private companion object {
 
-        val PRAGUE = TimeZone.of("Europe/Prague")
+        val PRAGUE = TimeZoneContext.System.get("Europe/Prague")
 
         /** The first instant of this wall clock time in Prague. */
         fun millisAt(year: Int, month: Int, day: Int, hour: Int, minute: Int, second: Int): Long =
-            LocalDateTime(year, month, day, hour, minute, second).toInstant(PRAGUE).toEpochMilliseconds()
+            LocalDateTime(year, month, day, hour, minute, second).toInstant(PRAGUE, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
     }
 }

@@ -2,7 +2,6 @@ package app.aaps.pump.medtrum
 
 import android.util.Base64
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.pump.defs.PumpType
 import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -43,6 +42,7 @@ import kotlinx.coroutines.runBlocking
 import java.util.EnumSet
 import java.util.GregorianCalendar
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.math.round
 
 @SingleIn(AppScope::class)
@@ -164,9 +164,10 @@ class MedtrumPump(
     val lastBasalRate: Double
         get() = _lastBasalRate.value
 
-    private val _reservoirFlow = MutableStateFlow(0.0)
-    val reservoirFlow: StateFlow<Double> = _reservoirFlow.asStateFlow()
-    var reservoir: Double
+    // Null until the patch was read, as after an app start: that is no empty reservoir (#5768)
+    private val _reservoirFlow = MutableStateFlow<Double?>(null)
+    val reservoirFlow: StateFlow<Double?> = _reservoirFlow.asStateFlow()
+    var reservoir: Double?
         get() = reservoirFlow.value
         set(value) {
             _reservoirFlow.value = value
@@ -377,16 +378,32 @@ class MedtrumPump(
     var desiredAlarmSetting = AlarmSetting.LIGHT_VIBRATE_AND_BEEP
     var desiredHourlyMaxInsulin: Int = 40
     var desiredDailyMaxInsulin: Int = 180
+
+    /** The highest hourly maximum that the patch takes, in patch units. */
+    fun patchHourlyMaxLimit(): Int = if (pumpType() == MedtrumPumpModel.MEDTRUM_300U) 60 else 40
+
+    /** The highest daily maximum that the patch takes, in patch units. */
+    fun patchDailyMaxLimit(): Int = if (pumpType() == MedtrumPumpModel.MEDTRUM_300U) 270 else 180
+
+    /**
+     * A maximum as the patch takes it: in steps of 0.05 patch unit.
+     *
+     * The setting is in U. The patch counts in its own units: one patch unit is [concentration] × U.
+     * Before, the setting was sent as it is, so with U200 the patch allowed twice the insulin of the setting.
+     * A value above [patchLimit] (in patch units) is sent as [patchLimit], so the maximum can only go down.
+     */
+    fun maxInsulinSteps(units: Int, concentration: Double, patchLimit: Int): Int =
+        round(min(units / concentration, patchLimit.toDouble()) / 0.05).toInt()
     var desiredPumpWarning = true
     var desiredPumpWarningExpiryThresholdHours = 72
 
-    fun pumpType(): PumpType = pumpType(ModelType.fromValue(deviceType))
+    fun pumpType(): MedtrumPumpModel = pumpType(ModelType.fromValue(deviceType))
 
-    fun pumpType(type: ModelType): PumpType =
+    fun pumpType(type: ModelType): MedtrumPumpModel =
         when (type) {
-            ModelType.MD0201, ModelType.MD8201 -> PumpType.MEDTRUM_NANO
-            ModelType.MD8301                   -> PumpType.MEDTRUM_300U
-            else                               -> PumpType.MEDTRUM_UNTESTED
+            ModelType.MD0201, ModelType.MD8201 -> MedtrumPumpModel.MEDTRUM_NANO
+            ModelType.MD8301                   -> MedtrumPumpModel.MEDTRUM_300U
+            else                               -> MedtrumPumpModel.MEDTRUM_UNTESTED
         }
 
     fun loadVarsFromSP() {
@@ -757,7 +774,7 @@ class MedtrumPump(
         patchId = 0
         syncedSequenceNumber = 1
         currentSequenceNumber = 1
-        reservoir = 0.0
+        reservoir = null
         batteryVoltage_B = 0.0
         patchStartTime = 0L
     }

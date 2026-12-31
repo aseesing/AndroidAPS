@@ -42,6 +42,8 @@ import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.isFault
 import app.aaps.pump.omnipod.common.bledriver.pod.state.OmnipodDashPodStateManager
 import app.aaps.pump.omnipod.common.queue.command.CommandHandleTimeChange
 import app.aaps.pump.omnipod.common.queue.command.CommandPlayTestBeep
@@ -50,6 +52,7 @@ import app.aaps.pump.omnipod.common.queue.command.CommandSilenceAlerts
 import app.aaps.pump.omnipod.common.queue.command.CommandSuspendDelivery
 import app.aaps.pump.omnipod.common.ui.OmnipodTimeAgo
 import app.aaps.pump.omnipod.common.ui.compose.podExpiryRows
+import app.aaps.pump.omnipod.common.ui.podFaultTextOrNull
 import app.aaps.pump.omnipod.common.ui.wizard.compose.ActivationType
 import app.aaps.pump.omnipod.common.ui.wizard.compose.OmnipodOverviewEvent
 import app.aaps.pump.omnipod.common.util.timeZoneShortName
@@ -287,9 +290,9 @@ class DashOverviewViewModel(
 
             // Errors
             val errors = buildList {
-                podStateManager.alarmType?.let {
-                    add(rh.gs(OmnipodCommonStrings.omnipod_common_pod_status_pod_fault_description, it.value, it.toString()))
-                }
+                // Why the pod stopped for good: its fault, an activation that took too long, or an alarm with no code yet.
+                // The fault code NONE is no fault.
+                podFaultTextOrNull(rh, podStateManager.alarmType, podStateManager.podStatus)?.let { add(it) }
             }
             val errorsText = if (errors.isEmpty()) PLACEHOLDER else errors.joinToString("\n")
             val errorsLevel = if (errors.isEmpty()) StatusLevel.NORMAL else StatusLevel.CRITICAL
@@ -356,12 +359,16 @@ class DashOverviewViewModel(
 
     private fun buildManagementActions(): List<ScreenAction> {
         isQueueEmpty()
+        // A pod in alarm, or a pod that reports LUMP_OF_COAL, cannot finish its activation: only "Deactivate Pod" is left.
+        val activationCannotFinish = !podStateManager.isActivationCompleted &&
+            (podStateManager.alarmType.isFault() || podStateManager.podStatus == PodStatus.ALARM ||
+                podStateManager.podStatus?.isActivationTimeExceeded() == true)
 
         return listOf(
             ScreenAction(
                 label = rh.gs(OmnipodCommonStrings.omnipod_common_pod_management_button_activate_pod),
                 icon = Icons.Filled.PlayArrow,
-                visible = !podStateManager.isActivationCompleted,
+                visible = !podStateManager.isActivationCompleted && !activationCannotFinish,
                 onClick = { onActivatePodClicked() }
             ),
             ScreenAction(

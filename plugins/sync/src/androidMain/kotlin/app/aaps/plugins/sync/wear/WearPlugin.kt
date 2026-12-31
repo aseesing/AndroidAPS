@@ -190,6 +190,8 @@ class WearPlugin(
             preferences.observe(WearDayNightStringKey.City).drop(1).map {},
             preferences.observe(WearDayNightIntKey.DayStart).drop(1).map {},
             preferences.observe(WearDayNightIntKey.NightStart).drop(1).map {},
+            // The temp target presets of the watch's picker
+            preferences.observe(StringNonKey.TempTargetPresets).drop(1).map {},
         ).collectResilient(newScope, aapsLogger, LTag.WEAR) {
             dataHandlerMobile.resendData("PreferenceChange")
             checkCustomWatchfacePreferences()
@@ -272,16 +274,12 @@ class WearPlugin(
     private fun broadcastData(payload: EventData) {
         // Identify and update source set before broadcast
         val client = if (config.AAPSCLIENT1) 1 else if (config.AAPSCLIENT2) 2 else if (config.AAPSCLIENT3) 3 else throw UnsupportedOperationException()
-        val dataToSend = when (payload) {
-            is EventData.SingleBg -> payload.copy().apply { dataset = client }
-            is EventData.Status   -> payload.copy().apply { dataset = client }
-            else                  -> payload
-        }
+        val dataToSend = payloadForBroadcast(payload, client) ?: return
         broadcast(
             Intent(Intents.AAPS_CLIENT_WEAR_DATA)
                 .addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
                 .putExtras(Bundle().apply {
-                    putInt(WearDataReceiver.CLIENT, if (config.AAPSCLIENT1) 1 else if (config.AAPSCLIENT2) 2 else if (config.AAPSCLIENT3) 3 else throw UnsupportedOperationException())
+                    putInt(WearDataReceiver.CLIENT, client)
                     putString(WearDataReceiver.DATA, dataToSend.serialize())
                 })
         )
@@ -344,4 +342,29 @@ class WearPlugin(
     val watchApiLevel: StateFlow<Int> get() = watchApiLevelFromPing.level
 
     fun updateWatchApiLevel(apiLevel: Int) = watchApiLevelFromPing.update(apiLevel)
+
+    internal companion object {
+
+        /** The dataset of the data that this app made itself. The data of the clients has the client number. */
+        private const val OWN_DATASET = 0
+
+        /**
+         * What the client with the number [client] broadcasts to the other AAPS apps on the phone for [payload],
+         * or null when [payload] must not go out.
+         *
+         * The data that this app made has the dataset 0, and it goes out with the number of this client.
+         *
+         * Data with another dataset came from another client through [WearDataReceiver], on the same bus. It is
+         * for the watch of this app only. As a broadcast it went out again with the number of this client, and
+         * the watch of AAPS showed the person of the other client in the place of the person of this client.
+         * The other apps on the phone got that data from the client that made it.
+         */
+        fun payloadForBroadcast(payload: EventData, client: Int): EventData? =
+            if (payload is EventData.EventDataSet && payload.dataset != OWN_DATASET) null
+            else when (payload) {
+                is EventData.SingleBg -> payload.copy(dataset = client)
+                is EventData.Status   -> payload.copy(dataset = client)
+                else                  -> payload
+            }
+    }
 }

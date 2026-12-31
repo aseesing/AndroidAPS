@@ -76,7 +76,10 @@ class DataHandlerMobilePreviewStartTest : TestBaseWithProfile() {
             loop, processedDeviceStatusData, receiverStatusStore, quickWizard, trendCalculator, dateUtil,
             constraintsChecker, activePlugin, commandQueue, fabricPrivacy, uiInteraction,
             persistenceLayer, importExportPrefs, decimalFormatter, pumpStatusProvider,
-            ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor, UnchangedToWearFilter()
+            ch, runningModeGuard, masterActionExecutor, batchExecutor, wizardExecutor,
+            automation = mock(), scenes = mock(), sceneActions = mock(), sceneCardSource = mock(), activeSceneSync = mock(),
+            sceneChainResolver = mock(), sensitivityOverview = mock(), eatReminder = mock(), clientControlDispatcher = mock(),
+            insulinNowProvider = mock(), overviewDataCache = mock(), smbSwitch = mock()
         )
         sut.wearWeather = mock()
         sut.placeUse = mock<WearPlaceUse>()

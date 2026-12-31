@@ -21,6 +21,7 @@ import app.aaps.core.interfaces.alerts.BgDirection
 import app.aaps.core.interfaces.alerts.BgRuleType
 import app.aaps.core.interfaces.alerts.SharedSilence
 import app.aaps.core.interfaces.alerts.choiceAt
+import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.awaitInitialized
@@ -237,9 +238,17 @@ class BgAlarmsImpl(
             return
         }
         val minuteOfDay = Instant.fromEpochMilliseconds(now).toLocalDateTime(SystemTimeZone.current()).let { it.hour * 60 + it.minute }
-        val data = Data(readings, if (usesPrediction()) prediction(now) else emptyList(), now)
+        val result = if (usesPrediction()) apsResult() else null
+        val data = Data(readings, prediction(result, now), now)
         lastData = data
-        for (slot in Slot.entries) evaluate(slot, levels(slot, minuteOfDay), data)
+        // The loop runs for a new reading only after the reading is stored. Until then its prediction is the one of the
+        // reading before: it rang a predicted low for a BG that had come up again (found on the S10+, 2026-12-22). So
+        // predicted low stays as it is until the new prediction comes, a few seconds later.
+        val loopBehind = result != null && data.prediction.isNotEmpty() && result.date < stored.first().timestamp - LOOP_BEHIND_MS
+        for (slot in Slot.entries) {
+            if (slot == Slot.PREDICTED_LOW && loopBehind) continue
+            evaluate(slot, levels(slot, minuteOfDay), data)
+        }
         show(data)?.let { smartSilence(it, data) }
     }
 
@@ -275,14 +284,17 @@ class BgAlarmsImpl(
 
     private fun usesPrediction() = rules.rules.value.any { it.enabled && it.type == BgRuleType.PREDICTED_LOW }
 
+    /** The loop's newest result: the master's own loop, or on a client the master's, from its device status. */
+    private fun apsResult(): APSResult? = if (config.APS) loop.lastRun?.constraintsProcessed else processedDeviceStatusData.getAPSResult()
+
     /**
-     * The loop's newest prediction, oldest point first, or empty when there is none or it is older than [FRESH_MS]. The
-     * master's own loop, or on a client the master's, from its device status. Of the loop's curves: with carbs on
-     * board the carbs curve, else the unannounced meal curve, else the insulin curve - the one the loop itself leads
-     * with. Never the zero-temp curve: it is the worst case the loop guards against, not what it expects.
+     * The prediction of the loop's [result], oldest point first, or empty when there is none or it is older than [FRESH_MS].
+     * Of the loop's curves: with carbs on board the carbs curve, else the unannounced meal curve, else the insulin curve -
+     * the one the loop itself leads with. Never the zero-temp curve: it is the worst case the loop guards against, not
+     * what it expects.
      */
-    private fun prediction(now: Long): List<GV> {
-        val result = (if (config.APS) loop.lastRun?.constraintsProcessed else processedDeviceStatusData.getAPSResult()) ?: return emptyList()
+    private fun prediction(result: APSResult?, now: Long): List<GV> {
+        if (result == null) return emptyList()
         if (now - result.date > FRESH_MS || result.date > now + FUTURE_TOLERANCE_MS) return emptyList()
         val all = result.predictionsAsGv
         return listOf(SourceSensor.COB_PREDICTION, SourceSensor.UAM_PREDICTION, SourceSensor.IOB_PREDICTION)
@@ -393,6 +405,10 @@ class BgAlarmsImpl(
      * by the user's choice or a pause, is in the text, but it must not decide whether the others ring. One that is off here is
      * not there at all. With nothing that rings, the silent ones make a quiet card.
      *
+     * A Dismiss is for the other phones too, where a high that is silent or off here may ring. It is for the glucose that the
+     * user looked at, so it takes such a high with it ([Alert.sharedStage], 2026-12-31): with rising fast alone, the master
+     * rang on. Not a low that is silent or off here: a low that is there rings on until somebody answers it as one.
+     *
      * @return the alert, or null when there is none
      */
     private fun show(data: Data): Alert? {
@@ -416,7 +432,8 @@ class BgAlarmsImpl(
             // A high may wait an hour, but not when a low is there too
             silenceMinutes = parts.minOf { it.level.kind.silenceMinutes },
             breakThroughDnd = parts.any { it.level.breakThroughDnd },
-            stage = stageOf(parts.map { it.level })
+            stage = stageOf(parts.map { it.level }),
+            sharedStage = stageOf((parts + current.values.filter { it.level.direction == BgDirection.HIGH }).map { it.level })
         ).also { alerts.raise(it) }
     }
 
@@ -431,7 +448,7 @@ class BgAlarmsImpl(
      * Which alarm [level] is, and how strong. Of a level only which one: how far BG is, is its [reach]. So a high at a higher
      * threshold is worse than a persistent high at a lower one, though persistent high is the more serious of the two.
      */
-    private fun seriousness(level: Level): Int = level.kind.seriousness * 1000 + when (level.type) {
+    private fun seriousness(level: Level): Int = level.kind.seriousness * AlertStage.KIND_STEP + when (level.type) {
         BgRuleType.LEVEL, BgRuleType.PERSISTENT_HIGH -> 0
         BgRuleType.RATE                              -> (level.thresholdMgdl * 100).roundToInt().coerceIn(0, 999)
         BgRuleType.PREDICTED_LOW                     -> (1000 - level.thresholdMgdl).roundToInt().coerceIn(0, 999)
@@ -607,6 +624,13 @@ class BgAlarmsImpl(
 
         /** A newer reading than this is from the future: not used, neither to raise nor to end an alarm. */
         private const val FUTURE_TOLERANCE_MS = 60_000L
+
+        /**
+         * A loop result this much older than the newest reading is the one of the reading before, and a new one comes in
+         * seconds. The loop runs once per 5 minutes, for a new 5-minute bucket, a few seconds after its reading is stored -
+         * also with a 1-minute sensor, whose readings in between use the result they have (`PostCalculationRunner`).
+         */
+        private const val LOOP_BEHIND_MS = 4 * 60_000L
 
         /** Readings, and a prediction, older than this are old data: the stale data alarm's job, not a level alarm's. */
         private const val FRESH_MS = 15 * 60_000L

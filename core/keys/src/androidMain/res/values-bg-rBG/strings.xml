@@ -101,6 +101,7 @@
     <string name="pref_title_ns_create_announcements_from_carbs_req">Създавай съобщения при нужда от въглехидрати</string>
     <string name="pref_title_ns_slow_sync">Използвай бавна синхронизация</string>
     <string name="pref_title_ns_allow_client_control">Позволи контрол от клиенти</string>
+    <string name="pref_summary_ns_allow_client_control">Позволява на свързаните клиенти да изпращат подписани команди през Nightscout. Изключете го, за да ги спрете, без да ги премахвате. Докато е включено, този телефон поддържа отворена WebSocket връзка с Nightscout, което изразходва повече батерия.</string>
     <!-- OpenHumans preferences -->
     <string name="pref_title_openhumans_wifi_only">Само с WiFi</string>
     <string name="pref_title_openhumans_charging_only">Само когато телефонът се зарежда</string>
@@ -122,6 +123,7 @@
     <string name="pref_title_wear_pushed_watchface">Циферблат, инсталиран на часовника</string>
     <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Циферблат с усложнения</string>
     <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Персонализиран Watchface</string>
+    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Циферблат с общ преглед</string>
     <string name="pref_title_wear_notify_on_smb">Нотификация при SMB</string>
     <string name="pref_summary_wear_notify_on_smb">Показвай нотификация при пускане на SMB.</string>
     <string name="pref_title_wear_broadcast_data">Изпращай данни към часовник</string>
@@ -287,7 +289,7 @@
     <string name="pref_title_ama_min_5m_carbs_impact">AMA мин. въздействие на въглехидратите за 5 мин</string>
     <string name="pref_title_smb_min_5m_carbs_impact">SMB мин. въздействие на въглехидратите за 5 мин</string>
     <string name="openapsama_min_5m_carb_impact_summary">По подразбиране:3.0 (AMA) или 8.0 (SMB). Това е настройка колко се абсорбират за 5 мин. По подразбиране 3мг/дл/5мин. Това влияе върху скоростта на усвояване на въглехидратите и на изчисленията за бъдеща въглехидратна абсорбция и колко тя влияе на бъдещата КЗ, когато тя пада и ли не се качва повече от очакваното.</string>
-    <string name="pref_title_absorption_cutoff">Максимална абсорбция</string>
+    <string name="pref_title_absorption_cutoff">Гранично време за абсорбция</string>
     <string name="absorption_cutoff_summary">Времето след което всяко хранене се счита за поето. Оставащите въглехидрати ще бъдат премахнати.</string>
     <string name="pref_title_absorption_maxtime">Максимално Време за абсорбция</string>
     <string name="absorption_max_time_summary">Времето в часове, за което се очаква всички въглехидрати от храненето да бъдат абсорбирани</string>

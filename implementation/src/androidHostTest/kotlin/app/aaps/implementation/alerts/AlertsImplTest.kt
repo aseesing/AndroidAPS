@@ -38,7 +38,9 @@ import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.Event
+import app.aaps.core.interfaces.rx.events.EventMobileToWear
 import app.aaps.core.interfaces.rx.events.EventShowSnackbar
+import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.StringNonKey
@@ -61,6 +63,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.anyVararg
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeast
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.eq
@@ -133,6 +136,11 @@ class AlertsImplTest : TestBase() {
             chimeRingtones += ringtoneUri
             chimeVibrations += vibrateOnly
             chimeBreaksThrough += breakThroughDnd
+        }
+
+        val testsShown = mutableListOf<String>()
+        override fun showTest(alert: Alert) {
+            testsShown += alert.key
         }
 
         /** Android can; a test sets it off for a phone that cannot. */
@@ -2161,6 +2169,117 @@ class AlertsImplTest : TestBase() {
         verify(soundPlayer, never()).play(any(), any(), any(), anyOrNull())
     }
 
+    // ---- the test of an alarm shows as an alarm: its notification here and the alarm on the watch -----
+
+    /** What this phone told the watch, in order. The same bus also carries the watch events of the notification list. */
+    private fun watchEvents(): List<EventData> {
+        val sent = argumentCaptor<Event>()
+        verify(eventBus, atLeast(0)).send(sent.capture())
+        return sent.allValues.filterIsInstance<EventMobileToWear>().map { it.payload }
+    }
+
+    private fun testSeconds() = scope.advanceTimeBy(Alerts.TEST_SECONDS * 1000L + 1)
+
+    /** Before, only the sound played: nothing on the screen and nothing on the watch, so a user could not test the watch. */
+    @Test
+    fun `the test of an alarm shows its notification and the alarm on the watch, and takes both back`() {
+        sut.test(TestKind("pump", AlertOrigin.PUMP, "occlusion"), AlertSeverity.CRITICAL)
+
+        assertThat(alertPlatform.testsShown).containsExactly(Alerts.TEST_KEY)
+        val ringing = watchEvents().single() as EventData.AlarmRinging
+        assertThat(ringing.title).isEqualTo("occlusion")
+        assertThat(ringing.source).isEqualTo("pump")
+        assertThat(ringing.key).isEqualTo(Alerts.TEST_KEY)
+        assertThat(ringing.vibrateOnly).isFalse()
+        // The watch shows Silence for an alarm with no answers of its own
+        assertThat(ringing.dismiss).isFalse()
+        assertThat(ringing.silenceMinutes).isEmpty()
+
+        testSeconds()
+
+        assertThat(alertPlatform.withdrawals).containsExactly(Alerts.TEST_KEY)
+        assertThat(watchEvents().last()).isInstanceOf(EventData.AlarmStopped::class.java)
+    }
+
+    @Test
+    fun `the test of an alarm set to vibrate only vibrates on the watch`() {
+        sut.test(TestKind("pump", AlertOrigin.PUMP, "occlusion"), AlertSeverity.CRITICAL, vibrate = true)
+
+        assertThat((watchEvents().single() as EventData.AlarmRinging).vibrateOnly).isTrue()
+    }
+
+    @Test
+    fun `an answer on the watch ends the test at once, and nothing is kept for it`() {
+        sut.test(TestKind("pump", AlertOrigin.PUMP, "occlusion"), AlertSeverity.CRITICAL)
+
+        sut.silence("pump", Alerts.TEST_KEY, null)
+
+        verify(soundPlayer).stop(any())
+        assertThat(alertPlatform.withdrawals).containsExactly(Alerts.TEST_KEY)
+        assertThat(watchEvents().last()).isInstanceOf(EventData.AlarmStopped::class.java)
+        // Its timer ends nothing a second time
+        testSeconds()
+        verify(soundPlayer).stop(any())
+        assertThat(watchEvents().filterIsInstance<EventData.AlarmStopped>()).hasSize(1)
+    }
+
+    @Test
+    fun `dismiss on the watch also ends the test`() {
+        sut.test(TestKind("pump", AlertOrigin.PUMP, "occlusion"), AlertSeverity.CRITICAL)
+
+        sut.dismiss("pump", Alerts.TEST_KEY)
+
+        verify(soundPlayer).stop(any())
+        assertThat(watchEvents().last()).isInstanceOf(EventData.AlarmStopped::class.java)
+    }
+
+    /** The watch shows the real alarm now: a stop at the end of the test would take it away. */
+    @Test
+    fun `a real alarm that starts during the test keeps the watch`() {
+        sut.test(TestKind("pump", AlertOrigin.PUMP, "other"), AlertSeverity.CRITICAL)
+        sut.raise(alert())
+        scope.runCurrent()
+
+        testSeconds()
+
+        assertThat(watchEvents().filterIsInstance<EventData.AlarmStopped>()).isEmpty()
+        assertThat((watchEvents().last() as EventData.AlarmRinging).key).isEqualTo("occlusion")
+    }
+
+    /**
+     * The timer of the first test would cut the second one short. Between two alarms the watch gets no stop: the two
+     * messages can arrive in the other order, and then the new alarm is taken away.
+     */
+    @Test
+    fun `a new test ends the one before, and the watch gets no stop between two alarms`() {
+        sut.test(TestKind("pump", AlertOrigin.PUMP, "occlusion"), AlertSeverity.CRITICAL)
+        scope.advanceTimeBy(3_000L)
+
+        sut.test(TestKind("pump", AlertOrigin.PUMP, "other"), AlertSeverity.CRITICAL)
+
+        verify(soundPlayer).stop(any())
+        scope.advanceTimeBy(3_000L)
+        // The timer of the first test is gone
+        verify(soundPlayer).stop(any())
+        assertThat(watchEvents().map { it::class }).containsExactly(EventData.AlarmRinging::class, EventData.AlarmRinging::class).inOrder()
+
+        testSeconds()
+
+        assertThat(watchEvents().last()).isInstanceOf(EventData.AlarmStopped::class.java)
+    }
+
+    /** A real warning does not go to the watch either. */
+    @Test
+    fun `the test of a warning tells the watch nothing`() {
+        sut.test(TestKind("pump", AlertOrigin.PUMP, "occlusion"), AlertSeverity.WARNING)
+
+        testSeconds()
+
+        assertThat(watchEvents()).isEmpty()
+        assertThat(alertPlatform.testsShown).isEmpty()
+        assertThat(alertPlatform.withdrawals).containsExactly(Alerts.TEST_KEY)
+    }
+
     // ---- a phone ringtone (step 2e-2) ---------------------------------------------------------------
 
     private val ringtone = AlertSound.Ringtone("content://media/internal/audio/media/42", "Beep")
@@ -2847,6 +2966,70 @@ class AlertsImplTest : TestBase() {
 
         sut.applySharedSilence(dismissedElsewhere())
 
+        assertRings()
+    }
+
+    private val fallingStage = AlertStage(AlertSeverity.CRITICAL, low = AlertStage.Depth(4150, 0))
+    private val predictedLowStage = AlertStage(AlertSeverity.CRITICAL, low = AlertStage.Depth(5930, 0))
+    private val risingStage = AlertStage(AlertSeverity.CRITICAL, high = AlertStage.Depth(1150, 0))
+
+    /** Falling fast dismissed on a client, while the master has the prediction already: the master rang on (2026-12-31). */
+    @Test
+    fun `a Dismiss of falling fast on another phone quiets the predicted low here, also at the next reading`() {
+        sut.raise(bg(BgAlert.PREDICTED_LOW, predictedLowStage))
+        assertRings()
+
+        sut.applySharedSilence(dismissedElsewhere(stage = fallingStage))
+        assertDismissed()
+
+        sut.raise(bg(BgAlert.PREDICTED_LOW, predictedLowStage, text = "the next reading"))
+        assertDismissed()
+        assertThat(sut.silencedUntil(BgAlert.SOURCE, "low")).isEqualTo(minutesFromNow(30))
+
+        // A low that is there now is news
+        sut.raise(bgLow())
+        assertRings()
+    }
+
+    @Test
+    fun `a waiting Dismiss of falling fast holds for a predicted low, also at the next reading`() {
+        sut.applySharedSilence(dismissedElsewhere(stage = fallingStage))
+
+        sut.raise(bg(BgAlert.PREDICTED_LOW, predictedLowStage))
+        sut.raise(bg(BgAlert.PREDICTED_LOW, predictedLowStage, text = "the next reading"))
+
+        assertDismissed()
+    }
+
+    /** On this phone the user sees the predicted low come after the fall: it is worse, and rings. */
+    @Test
+    fun `falling fast dismissed on this phone does not quiet a predicted low that comes later`() {
+        sut.raise(bg(BgAlert.FALLING_FAST, fallingStage))
+        sut.dismiss(BgAlert.SOURCE, "low")
+        assertDismissed()
+
+        sut.raise(bg(BgAlert.PREDICTED_LOW, predictedLowStage))
+
+        assertRings()
+    }
+
+    /** High is Off on this client. Its Dismiss of rising fast goes to the master with the high, and this phone keeps its own. */
+    @Test
+    fun `a Dismiss tells the other phones also what makes no sound here`() {
+        whenever(config.AAPSCLIENT).thenReturn(true)
+        sut.raise(
+            Alert(
+                kind = BgAlert.RISING_FAST, key = "low", severity = AlertSeverity.CRITICAL, title = TextRef.Literal("Rising fast"), raisedAt = 500L,
+                stage = risingStage, sharedStage = highStage
+            )
+        )
+
+        sut.dismiss(BgAlert.SOURCE, "low")
+
+        assertThat(link.sent.single().stage).isEqualTo(highStage)
+        assertDismissed()
+        // Answered here was the rise
+        sut.raise(bgHigh())
         assertRings()
     }
 

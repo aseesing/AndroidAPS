@@ -7,7 +7,7 @@ import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.model.labelOfInsulin
 import app.aaps.core.data.time.T
-import app.aaps.core.data.ue.Sources
+import app.aaps.core.data.ue.LogSource
 import app.aaps.core.interfaces.concurrent.aapsIoDispatcher
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
@@ -39,14 +39,6 @@ import kotlin.time.Clock
 enum class ActivationType {
 
     LONG, SHORT
-}
-
-/**
- * Wizard type: activation or deactivation flow.
- */
-enum class WizardType {
-
-    ACTIVATION, DEACTIVATION
 }
 
 /**
@@ -94,7 +86,6 @@ abstract class OmnipodWizardViewModel(
     val canGoBack: StateFlow<Boolean> = _canGoBack
 
     private var wizardPages: List<OmnipodWizardStep> = emptyList()
-    private var wizardType: WizardType = WizardType.ACTIVATION
 
     /** Set to true by concrete VMs after init (insulins loaded, site rotation entries cached). */
     protected val _ready = MutableStateFlow(false)
@@ -106,6 +97,14 @@ abstract class OmnipodWizardViewModel(
 
     private val _actionState = MutableStateFlow<ActionState>(ActionState.Idle)
     val actionState: StateFlow<ActionState> = _actionState
+
+    private val _actionStartedAt = MutableStateFlow<Long?>(null)
+
+    /**
+     * The time (epoch ms) when the action of the current step started, or null when no action runs. The step screen
+     * counts the seconds from it. It is kept here, so the count does not start again when the screen rotates.
+     */
+    val actionStartedAt: StateFlow<Long?> = _actionStartedAt
 
     // endregion
 
@@ -212,8 +211,8 @@ abstract class OmnipodWizardViewModel(
     /** Resolved during init: true if no PS exists at activation time. */
     private val _needsProfileGate = MutableStateFlow(false)
 
-    /** Source identifier for the user-entry log, set by concrete VMs (e.g. Sources.OmnipodEros). */
-    protected abstract val pumpSource: Sources
+    /** The name of the driver in the user log. Each driver has its own. */
+    protected abstract val pumpSource: LogSource
 
     /** Fallback insulin config used when creating a PS via the gate. Concrete VMs return their first available insulin. */
     protected fun fallbackICfg(): ICfg? = insulinManager.insulins.firstOrNull()
@@ -259,7 +258,6 @@ abstract class OmnipodWizardViewModel(
     // region Initialization
 
     fun initializeActivation(type: ActivationType) {
-        wizardType = WizardType.ACTIVATION
         wizardPages = buildList {
             if (_needsProfileGate.value) add(OmnipodWizardStep.PROFILE_GATE)
             if (type == ActivationType.LONG) {
@@ -278,8 +276,12 @@ abstract class OmnipodWizardViewModel(
         _canGoBack.value = false
     }
 
+    /**
+     * Also called from the error of an activation step, when the pod cannot finish its activation: the user goes on to
+     * the deactivation in the same wizard, so the error of that step must not stay.
+     */
     fun initializeDeactivation() {
-        wizardType = WizardType.DEACTIVATION
+        _actionState.value = ActionState.Idle
         wizardPages = listOf(
             OmnipodWizardStep.START_POD_DEACTIVATION,
             OmnipodWizardStep.DEACTIVATE_POD,
@@ -331,6 +333,7 @@ abstract class OmnipodWizardViewModel(
      */
     fun executeAction() {
         val step = _currentStep.value ?: return
+        _actionStartedAt.value = Clock.System.now().toEpochMilliseconds()
         _actionState.value = ActionState.Executing
 
         viewModelScope.launch(aapsIoDispatcher) {
@@ -343,6 +346,7 @@ abstract class OmnipodWizardViewModel(
                 logger.error(LTag.PUMP, "Error executing wizard action for step $step", throwable)
                 ActionState.Error(throwable.message ?: "Unexpected error")
             }
+            _actionStartedAt.value = null
         }
     }
 

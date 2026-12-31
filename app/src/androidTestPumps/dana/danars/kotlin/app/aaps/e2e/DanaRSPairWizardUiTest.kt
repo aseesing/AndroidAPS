@@ -15,7 +15,6 @@ import app.aaps.ComposeMainActivity
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
-import app.aaps.core.interfaces.configuration.ExternalOptions
 import app.aaps.core.interfaces.pump.ble.PairingState
 import app.aaps.core.interfaces.pump.ble.PairingStep
 import app.aaps.core.keys.BooleanComposedKey
@@ -27,6 +26,7 @@ import app.aaps.di.EmulatedOptions
 import app.aaps.di.ResetGraphRule
 import app.aaps.di.testGraphs
 import app.aaps.pump.dana.keys.DanaStringNonKey
+import app.aaps.pump.danars.DanaRSOptions
 import app.aaps.pump.danars.di.DanaRSAccessors
 import app.aaps.testcategories.ShardB
 import com.google.common.truth.Truth.assertThat
@@ -84,11 +84,11 @@ class DanaRSPairWizardUiTest {
     @Before
     fun setUp() {
         clearAllSharedPrefs()
-        EmulatedOptions.enabled = setOf(ExternalOptions.EMULATE_DANA_BLE5)
+        EmulatedOptions.enabled = setOf(DanaRSOptions.EMULATE_DANA_BLE5)
 
         instrumentation.uiAutomation.grantRuntimePermission(PKG, Manifest.permission.BLUETOOTH_CONNECT)
-        runCatching { instrumentation.uiAutomation.grantRuntimePermission(PKG, Manifest.permission.BLUETOOTH_SCAN) }
-        runCatching { instrumentation.uiAutomation.grantRuntimePermission(PKG, "android.permission.POST_NOTIFICATIONS") }
+        val _ = runCatching { instrumentation.uiAutomation.grantRuntimePermission(PKG, Manifest.permission.BLUETOOTH_SCAN) }
+        val _ = runCatching { instrumentation.uiAutomation.grantRuntimePermission(PKG, "android.permission.POST_NOTIFICATIONS") }
 
         seedConfiguredApp()
         // Deliberately NOT seeding RsName/MacAddress: an unconfigured pump is what makes the overview
@@ -111,14 +111,14 @@ class DanaRSPairWizardUiTest {
 
     @After
     fun tearDown() {
-        runCatching { bleComm.updatePairingState(PairingState(step = PairingStep.IDLE)) }
+        val _ = runCatching { bleComm.updatePairingState(PairingState(step = PairingStep.IDLE)) }
         // configBuilder.initialize() + the activity launch enable and bind DanaRSPlugin's service.
         // Without this cleanup it stays bound and its queue work runs into the next test, which then
         // fails to connect its own pump (seen as pumpCommands/danaPumpUi failing right after this).
-        runCatching { commandQueue.clear() }
-        runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
-        runCatching { danaRSPlugin.disconnect("test end") }
-        runCatching { danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, false) }
+        val _ = runCatching { commandQueue.clear() }
+        val _ = runCatching { WorkManager.getInstance(instrumentation.targetContext).cancelAllWork() }
+        val _ = runCatching { danaRSPlugin.disconnect("test end") }
+        val _ = runCatching { danaRSPlugin.setPluginEnabledBlocking(PluginType.PUMP, false) }
         EmulatedOptions.enabled = emptySet()
         clearAllSharedPrefs()
     }
@@ -253,7 +253,7 @@ class DanaRSPairWizardUiTest {
         val end = SystemClock.uptimeMillis() + INIT_TIMEOUT
         while (SystemClock.uptimeMillis() < end) {
             // Back, guarded by the find, see modalSheetIsUp
-            runCatching { if (device.modalSheetIsUp()) device.pressBack() }
+            val _ = runCatching { if (device.modalSheetIsUp()) device.pressBack() }
             if (device.findObject(byDesc("Open navigation")) != null) return
             device.waitForIdle(IDLE_MS)
         }
@@ -273,7 +273,7 @@ class DanaRSPairWizardUiTest {
     }
 
     private fun logScreen(tag: String) {
-        runCatching {
+        val _ = runCatching {
             val items = device.findObjects(By.pkg(PKG)).mapNotNull { o ->
                 val txt = runCatching { o.text }.getOrNull()?.takeIf { it.isNotBlank() }
                 val desc = runCatching { o.contentDescription }.getOrNull()?.takeIf { it.isNotBlank() }

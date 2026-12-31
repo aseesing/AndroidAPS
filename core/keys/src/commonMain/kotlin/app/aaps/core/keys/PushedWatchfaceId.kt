@@ -19,8 +19,12 @@ object PushedWatchfaceId {
     /** PERSONAL PATCH: the face loaded on the phone from a Watch Face Format face zip; not embedded */
     const val DESIGN = "design"
 
-    /** Every face, in the order the phone offers them */
-    val ALL = listOf(CWF, WFS, OVERVIEW)
+    /**
+     * Every face, in the order the phone offers them. The first one is the default of
+     * [StringKey.WearPushedWatchface]. The Custom watchface is last, because its card has the settings of
+     * the custom watchface below it.
+     */
+    val ALL = listOf(OVERVIEW, WFS, CWF)
 
     /** The faces of a wear app that does not say which faces it has: the two that existed before it did */
     private val BEFORE_KNOWN_FACES = listOf(CWF, WFS)
