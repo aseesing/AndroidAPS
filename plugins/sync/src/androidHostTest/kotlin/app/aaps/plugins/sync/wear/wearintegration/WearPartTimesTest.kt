@@ -12,13 +12,12 @@ import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.source.BgSource
-import app.aaps.core.interfaces.source.CgmSensorLifecycle
-import app.aaps.core.interfaces.source.CgmSensorStatusProvider
+import app.aaps.core.interfaces.source.CgmReportedLifecycle
+import app.aaps.core.interfaces.source.CgmReportedLifecycleSource
 import app.aaps.core.keys.IntKey
 import app.aaps.shared.tests.TestBaseWithProfile
 import app.aaps.shared.tests.testPumpModelWithId
 import com.google.common.truth.Truth.assertThat
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -124,18 +123,16 @@ class WearPartTimesTest : TestBaseWithProfile() {
 
     /** The active source reports [lengthHours] hours (null = not reported), 12 of them grace, from [startedAt]. */
     private fun givenReportedSession(startedAt: Long, lengthHours: Long?, confirmed: Boolean = false) {
-        val lifecycle = CgmSensorLifecycle(
+        val lifecycle = CgmReportedLifecycle(
             startedAtEpochMs = startedAt,
-            ageMs = 0L,
-            endOfLife = false,
             sessionLengthMs = lengthHours?.let { it * hour },
             gracePeriodMs = lengthHours?.let { 12 * hour },
             confirmedStartEpochMs = startedAt.takeIf { confirmed },
         )
         val source = mock<ReportingSource>()
-        whenever(source.lifecycle).thenReturn(MutableStateFlow(lifecycle))
+        whenever(source.reportedLifecycle).thenReturn(lifecycle)
         whenever(activePlugin.activeBgSource).thenReturn(source)
     }
 
-    private interface ReportingSource : BgSource, CgmSensorStatusProvider
+    private interface ReportingSource : BgSource, CgmReportedLifecycleSource
 }
