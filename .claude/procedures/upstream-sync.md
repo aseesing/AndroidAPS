@@ -11,7 +11,8 @@ has one sentence about the base.
 ## Base and branches
 
 The changes 1 to 8 are made on top of upstream **4.0.0** (`master` at `f77abd9b82`). Merged since:
-upstream **4.0.1** (`master` at `9c8787bc00`, 2026-11-30) and the Dexcom G7 / ONE+ driver.
+upstream **4.0.1** (`master` at `9c8787bc00`, 2026-11-30), upstream **4.0.2** (`master` at `0ea8a1a175`,
+2026-12-30) and the Dexcom G7 / ONE+ driver.
 
 The driver first came from pull request #5431 (built on upstream `dev`). That pull request was closed
 on 2026-12-14 and replaced by pull request #5761 ("Dexcom native", built on upstream `dev41`). On
@@ -21,13 +22,16 @@ brought upstream `dev41` (4.1 development). So the base of `local/personal` is u
 4.0.1. Later changes are made on top of that.
 
 On 2026-12-17 upstream merged #5761 into `dev41`. Since 2026-12-25 (user decision) `local/personal`
-follows upstream `dev41` itself, together with upstream `master` for releases. Last merged: `dev41`
-at `de07822c09` (2026-12-25). It brought a large rework of the Omnipod Dash driver (shared code with
-Omnipod 5, Kotlin Multiplatform, no Bluetooth bonding).
+follows upstream `dev41` itself, together with upstream `master` for releases. The merge of `dev41`
+at `de07822c09` (2026-12-25) brought a large rework of the Omnipod Dash driver (shared code with
+Omnipod 5, Kotlin Multiplatform, no Bluetooth bonding). Last merged: `dev41` at `3ece869ecb`
+(2026-12-31) and `master` 4.0.2 at `0ea8a1a175` (2026-12-30). In that `dev41` the drivers define
+their own pump models (`PumpModelId`, no longer `PumpType`) and the Dexcom plugin keeps its sensor
+lifecycle to itself, so the sensor countdown reads our own `CgmReportedLifecycleSource`.
 
 Upstream `dev41` calls itself `4.1.0-dev-a`. AAPS sees the `-dev` and then turns the closed loop off
-unless engineering mode is on. This fork sets the version to **`4.0.1`**, so the closed loop works
-as before.
+unless engineering mode is on. This fork sets the version to the newest upstream release, now **`4.0.2`**,
+so the closed loop works as before.
 
 | Branch | What it holds |
 |---|---|

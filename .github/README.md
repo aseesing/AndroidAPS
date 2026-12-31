@@ -73,7 +73,7 @@ OnePlus Watch 2R and other round Wear OS watches.
 
 ## Version
 
-Based on upstream `dev41` (AAPS 4.1 development) at `de07822c09` (2026-12-25), which holds AAPS 4.0.1 and the Dexcom G7 driver of pull request #5761; new `dev41` and release commits are merged in.
+Based on upstream `dev41` (AAPS 4.1 development) at `3ece869ecb` (2026-12-31) with AAPS 4.0.2 and the Dexcom G7 driver of pull request #5761; new `dev41` and release commits are merged in.
 
 ## Credits
 
